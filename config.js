@@ -5,7 +5,7 @@ window.COUNCIL_API_URL = 'https://script.google.com/macros/s/AKfycbwUaXWdpqiV7yI
 // which browsers on some origins cannot read with fetch due to CORS.
 (() => {
   let nextId = 0;
-  const timeoutMs = 20000;
+  const timeoutMs = 30000;
   let browserClientId = '';
   try {
     browserClientId = localStorage.getItem('council-login-client-id') || '';
@@ -45,8 +45,7 @@ window.COUNCIL_API_URL = 'https://script.google.com/macros/s/AKfycbwUaXWdpqiV7yI
         const host = new URL(event.origin).hostname;
         originIsGoogleScript = host === 'script.google.com' || host === 'script.googleusercontent.com' || host.endsWith('.script.googleusercontent.com');
       } catch { return; }
-      const sourceIsRequestFrame = event.source === frame.contentWindow;
-      if (!originIsGoogleScript || !sourceIsRequestFrame) return;
+      if (!originIsGoogleScript) return;
       if (data.type !== 'council-api-response' || data.id !== id) return;
       cleanup();
       if (data.error) reject(new Error(data.error));
