@@ -2857,23 +2857,38 @@ body.ambient-site {
   animation: metallic-shimmer 4.5s ease-in-out infinite;
 }
 
-.hero-no1-watermark {
+.hero-no1-bokeh {
   position: absolute;
-  top: 44%;
+  top: 52%;
   left: 50%;
   transform: translate(-50%, -50%);
   font-family: 'Cinzel', Georgia, serif;
-  font-size: clamp(20rem, 45vw, 36rem);
-  font-weight: 600;
-  line-height: 0.85;
-  color: transparent;
-  -webkit-text-stroke: 1.6px rgba(226, 238, 255, 0.16);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(195, 210, 245, 0.03) 72%, transparent 100%);
+  font-size: clamp(22rem, 48vw, 38rem);
+  font-weight: 700;
+  line-height: 0.86;
+  -webkit-text-stroke: 1.5px rgba(235, 244, 255, 0.28);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(208, 224, 255, 0.28) 52%, rgba(155, 178, 235, 0.08) 100%);
   -webkit-background-clip: text;
   background-clip: text;
+  color: transparent;
+  filter: blur(4.5px) drop-shadow(0 0 46px rgba(218, 234, 255, 0.52));
+  opacity: 0.95;
   user-select: none;
   pointer-events: none;
-  filter: drop-shadow(0 0 48px rgba(215, 230, 255, 0.14));
+  animation: no1-bokeh-breathe 7.5s ease-in-out infinite alternate;
+}
+
+@keyframes no1-bokeh-breathe {
+  0% {
+    transform: translate(-50%, -50%) scale(0.98);
+    filter: blur(5px) drop-shadow(0 0 40px rgba(215, 232, 255, 0.44));
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(-50%, -51%) scale(1.03);
+    filter: blur(3.5px) drop-shadow(0 0 64px rgba(232, 242, 255, 0.65));
+    opacity: 1;
+  }
 }
 
 .hero-brand-ornament {
