@@ -1,11 +1,11 @@
 /* URL เว็บแอป Google Apps Script (ลงท้ายด้วย /exec) */
 window.COUNCIL_API_URL = 'https://script.google.com/macros/s/AKfycbwUaXWdpqiV7yIKVjKL3DyApbnEk0O-jAW9cK2myfguwYlPrCYvyU4DjW4RqYejWpWu/exec';
 
-// POST through a hidden iframe. Apps Script redirects ContentService replies,
-// which browsers on some origins cannot read with fetch due to CORS.
+// Primary: direct CORS simple POST (text/plain;charset=utf-8 -> Apps Script returns ACAO:* JSON).
+// Fallback: hidden iframe postMessage bridge if direct fetch is ever blocked by a strict network.
 (() => {
   let nextId = 0;
-  const timeoutMs = 30000;
+  const timeoutMs = 25000;
   let browserClientId = '';
   try {
     browserClientId = localStorage.getItem('council-login-client-id') || '';
@@ -15,7 +15,29 @@ window.COUNCIL_API_URL = 'https://script.google.com/macros/s/AKfycbwUaXWdpqiV7yI
     }
   } catch { browserClientId = `client-${Date.now()}-${Math.random().toString(16).slice(2)}`; }
 
-  window.councilApi = (payload) => new Promise((resolve, reject) => {
+  const postViaFetch = async (requestPayload) => {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const response = await fetch(window.COUNCIL_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(requestPayload),
+        redirect: 'follow',
+        signal: controller?.signal
+      });
+      if (!response.ok) throw new Error(`ระบบตอบกลับสถานะ ${response.status}`);
+      const text = await response.text();
+      return JSON.parse(text);
+    } catch (error) {
+      if (error?.name === 'AbortError') throw new Error('การเชื่อมต่อใช้เวลานานเกินไป กรุณาลองใหม่');
+      throw error;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  const postViaIframe = (requestPayload) => new Promise((resolve, reject) => {
     const id = `council-${Date.now()}-${++nextId}`;
     const frame = document.createElement('iframe');
     frame.name = `council-frame-${id}`;
@@ -26,7 +48,6 @@ window.COUNCIL_API_URL = 'https://script.google.com/macros/s/AKfycbwUaXWdpqiV7yI
     form.action = window.COUNCIL_API_URL;
     form.target = frame.name;
     form.hidden = true;
-    const requestPayload = payload?.action === 'login' ? { ...payload, clientId: browserClientId } : (payload || {});
     const fields = { payload: JSON.stringify(requestPayload), requestId: id, transport: 'iframe', targetOrigin: window.location.origin };
     for (const [name, value] of Object.entries(fields)) {
       const input = document.createElement('input');
@@ -59,4 +80,14 @@ window.COUNCIL_API_URL = 'https://script.google.com/macros/s/AKfycbwUaXWdpqiV7yI
     form.submit();
     form.remove();
   });
+
+  window.councilApi = async (payload) => {
+    const requestPayload = payload?.action === 'login' ? { ...payload, clientId: browserClientId } : (payload || {});
+    try {
+      return await postViaFetch(requestPayload);
+    } catch (fetchError) {
+      if (fetchError && /ใช้เวลานานเกินไป/.test(fetchError.message || '')) throw fetchError;
+      return await postViaIframe(requestPayload);
+    }
+  };
 })();
