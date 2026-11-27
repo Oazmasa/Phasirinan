@@ -6,6 +6,14 @@ window.COUNCIL_API_URL = 'https://script.google.com/macros/s/AKfycbwUaXWdpqiV7yI
 (() => {
   let nextId = 0;
   const timeoutMs = 20000;
+  let browserClientId = '';
+  try {
+    browserClientId = localStorage.getItem('council-login-client-id') || '';
+    if (!/^[A-Za-z0-9_-]{8,80}$/.test(browserClientId)) {
+      browserClientId = crypto.randomUUID ? crypto.randomUUID() : `client-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      localStorage.setItem('council-login-client-id', browserClientId);
+    }
+  } catch { browserClientId = `client-${Date.now()}-${Math.random().toString(16).slice(2)}`; }
 
   window.councilApi = (payload) => new Promise((resolve, reject) => {
     const id = `council-${Date.now()}-${++nextId}`;
@@ -18,7 +26,8 @@ window.COUNCIL_API_URL = 'https://script.google.com/macros/s/AKfycbwUaXWdpqiV7yI
     form.action = window.COUNCIL_API_URL;
     form.target = frame.name;
     form.hidden = true;
-    const fields = { payload: JSON.stringify(payload || {}), requestId: id, transport: 'iframe' };
+    const requestPayload = payload?.action === 'login' ? { ...payload, clientId: browserClientId } : (payload || {});
+    const fields = { payload: JSON.stringify(requestPayload), requestId: id, transport: 'iframe', targetOrigin: window.location.origin };
     for (const [name, value] of Object.entries(fields)) {
       const input = document.createElement('input');
       input.type = 'hidden'; input.name = name; input.value = value;
@@ -31,6 +40,13 @@ window.COUNCIL_API_URL = 'https://script.google.com/macros/s/AKfycbwUaXWdpqiV7yI
     };
     const onMessage = (event) => {
       const data = event.data || {};
+      let originIsGoogleScript = false;
+      try {
+        const host = new URL(event.origin).hostname;
+        originIsGoogleScript = host === 'script.google.com' || host === 'script.googleusercontent.com' || host.endsWith('.script.googleusercontent.com');
+      } catch { return; }
+      const sourceIsRequestFrame = event.source === frame.contentWindow;
+      if (!originIsGoogleScript || !sourceIsRequestFrame) return;
       if (data.type !== 'council-api-response' || data.id !== id) return;
       cleanup();
       if (data.error) reject(new Error(data.error));

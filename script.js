@@ -21,7 +21,9 @@ async function loadPublicPolicies() {
   if (!container || !COUNCIL_API_URL) return;
   try {
     const result = await apiFetch(COUNCIL_API_URL, { action: 'publicPolicies' });
-    const policies = result.policies || [];
+    const allPolicies = result.policies || [];
+    const previewLimit = Number(container.dataset.previewLimit || 0);
+    const policies = previewLimit > 0 ? allPolicies.slice(0, previewLimit) : allPolicies;
     if (!policies.length) {
       container.innerHTML = '<p class="policy-empty">นโยบายที่เผยแพร่จะแสดงที่นี่</p>';
       return;
@@ -31,12 +33,15 @@ async function loadPublicPolicies() {
     policies.forEach((policy, index) => {
       const card = document.createElement('article');
       card.className = 'policy-card';
-      if (/^data:image\/(jpeg|png|webp);base64,/i.test(String(policy.imageDataUrl || ''))) {
+      const inlinePolicyImg = /^data:image\/(jpeg|jpg|png|webp|gif|avif);base64,/i.test(String(policy.imageDataUrl || policy.imageUrl || '')) ? (policy.imageDataUrl || policy.imageUrl) : '';
+      if (inlinePolicyImg || policy.hasImage || /^https?:\/\//i.test(String(policy.imageUrl || ''))) {
         const image = document.createElement('img');
         image.className = 'policy-card-image';
-        image.src = policy.imageDataUrl;
+        if (inlinePolicyImg) image.src = inlinePolicyImg;
+        else if (/^https?:\/\//i.test(String(policy.imageUrl || ''))) image.src = policy.imageUrl;
         image.alt = `ภาพประกอบนโยบาย: ${policy.title || ''}`;
-        image.loading = 'lazy';
+        image.loading = 'eager';
+        image.decoding = 'async';
         image.tabIndex = 0;
         image.setAttribute('role', 'button');
         image.setAttribute('aria-label', `ขยายภาพนโยบาย: ${policy.title || ''}`);
@@ -45,6 +50,16 @@ async function loadPublicPolicies() {
           if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openPublicPostImage(image); }
         });
         card.append(image);
+        if (policy.hasImage && !image.src) {
+          const loadImage = () => {
+            if (observer) observer.unobserve(image);
+            apiFetch(COUNCIL_API_URL, { action: 'publicPolicyImage', id: policy.id })
+              .then(imageResult => { if (/^data:image\/(jpeg|jpg|png|webp|gif|avif);base64,/i.test(String(imageResult.dataUrl || ''))) image.src = imageResult.dataUrl; else image.remove(); })
+              .catch(() => image.remove());
+          };
+          const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) loadImage(); }) : null;
+          if (observer) observer.observe(image); else loadImage();
+        }
       }
       const number = document.createElement('span');
       number.className = 'policy-card-number';
@@ -64,6 +79,12 @@ async function loadPublicPolicies() {
 loadPublicPolicies();
 
 // ประกาศที่เผยแพร่จากหน้าผู้ดูแลจะแสดงตรงส่วนข่าวสารนี้โดยอัตโนมัติ
+function parsePublicHttpUrl(value) {
+  try {
+    const url = new URL(String(value || ''));
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url : null;
+  } catch { return null; }
+}
 async function loadPublicAnnouncements() {
   const banner = document.getElementById('newsBanner');
   if (!banner || !COUNCIL_API_URL) return;
@@ -89,11 +110,14 @@ async function loadPublicAnnouncements() {
       const content = document.createElement('p');
       renderPostText(content, post.content || '');
       article.append(meta, heading, content);
-      if (/^https?:\/\//i.test(String(post.imageUrl || ''))) {
+      const safeImageUrl = parsePublicHttpUrl(post.imageUrl);
+      const inlineImageData = /^data:image\/(jpeg|jpg|png|webp|gif|avif);base64,/i.test(String(post.imageDataUrl || post.imageUrl || '')) ? (post.imageDataUrl || post.imageUrl) : '';
+      if (safeImageUrl || inlineImageData) {
         const image = document.createElement('img');
         image.className = 'announcement-image';
         image.alt = 'รูปภาพประกาศ';
-        image.loading = 'lazy';
+        image.loading = 'eager';
+        image.decoding = 'async';
         image.referrerPolicy = 'no-referrer';
         image.tabIndex = 0;
         image.setAttribute('role', 'button');
@@ -102,39 +126,43 @@ async function loadPublicAnnouncements() {
         image.addEventListener('keydown', event => {
           if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openPublicPostImage(image); }
         });
+        article.append(image);
 
-        const imageLink = document.createElement('a');
-        imageLink.className = 'announcement-image-link';
-        imageLink.href = post.imageUrl;
-        imageLink.target = '_blank';
-        imageLink.rel = 'noopener noreferrer';
-        imageLink.textContent = 'เปิดดูรูปภาพประกาศ ↗';
-        imageLink.hidden = true;
-
-        const originalUrl = new URL(post.imageUrl);
-        const imageId = originalUrl.searchParams.get('id');
+        let imageLink = null;
+        if (safeImageUrl) {
+          imageLink = document.createElement('a');
+          imageLink.className = 'announcement-image-link';
+          imageLink.href = safeImageUrl.href;
+          imageLink.target = '_blank';
+          imageLink.rel = 'noopener noreferrer';
+          imageLink.textContent = 'เปิดดูรูปภาพประกาศ ↗';
+          imageLink.hidden = true;
+          article.append(imageLink);
+        }
         image.addEventListener('error', () => {
           image.hidden = true;
-          imageLink.hidden = false;
+          if (imageLink) imageLink.hidden = false;
         });
         image.addEventListener('load', () => {
           image.hidden = false;
-          imageLink.hidden = true;
+          if (imageLink) imageLink.hidden = true;
         });
-        imageLink.href = originalUrl.toString();
-        article.append(image, imageLink);
-        if (/^data:image\/(jpeg|png|webp);base64,/i.test(String(post.imageDataUrl || ''))) {
-          image.src = post.imageDataUrl;
-        } else if (imageId) {
-          apiFetch(COUNCIL_API_URL, { action: 'publicAnnouncementImage', id: imageId })
-            .then((imageResult) => { image.src = imageResult.dataUrl; })
-            .catch(() => { imageLink.hidden = false; });
+
+        if (inlineImageData) {
+          image.src = inlineImageData;
         } else {
-          imageLink.hidden = false;
+          const imageId = safeImageUrl.searchParams.get('id');
+          if (imageId) {
+            apiFetch(COUNCIL_API_URL, { action: 'publicAnnouncementImage', id: imageId })
+              .then(imageResult => { if (imageResult.dataUrl) image.src = imageResult.dataUrl; else if (imageLink) imageLink.hidden = false; })
+              .catch(() => { if (imageLink) imageLink.hidden = false; });
+          } else {
+            image.src = safeImageUrl.href;
+          }
         }
       }
       const links = Array.isArray(post.links) ? post.links : String(post.links || '').split(/[\n,]+/);
-      links.map(value => String(value || '').trim()).filter(value => /^https?:\/\//i.test(value)).forEach((url, index) => {
+      links.map(value => parsePublicHttpUrl(value)?.href || '').filter(Boolean).forEach((url, index) => {
         const link = document.createElement('a'); link.className = 'announcement-attachment-link'; link.href = url; link.textContent = `เปิดลิงก์แนบ ${index + 1} ↗`; link.target = '_blank'; link.rel = 'noopener noreferrer'; article.append(link);
       });
       list.append(article);
@@ -146,6 +174,14 @@ async function loadPublicAnnouncements() {
   }
 }
 loadPublicAnnouncements();
+window.addEventListener('storage', (event) => {
+  if (!event.key || event.key === 'council-staging-policies-v1') loadPublicPolicies();
+  if (!event.key || event.key === 'council-staging-announcements-v1') loadPublicAnnouncements();
+});
+window.addEventListener('focus', () => {
+  loadPublicPolicies();
+  loadPublicAnnouncements();
+});
 
 function renderPostText(container, text) {
   String(text || '').split(/(https?:\/\/[^\s]+)/g).forEach((part) => {
@@ -242,16 +278,19 @@ if (prefersReducedMotion || !('IntersectionObserver' in window)) {
   countTargets.forEach((element) => countObserver.observe(element));
 }
 
-// Active navigation highlight
+// Active navigation highlight (hash links only)
 if ('IntersectionObserver' in window) {
   const sectionObserver = new IntersectionObserver((entries) => entries.forEach((entry) => {
     if (!entry.isIntersecting) return;
-    const current = document.querySelector(`.nav-menu a[href="#${entry.target.id}"]`) ||
+    const current = document.querySelector(`.nav-menu a.nav-item[href="#${entry.target.id}"]`) ||
                     document.querySelector(`.nav-links a[href="#${entry.target.id}"]`);
     if (!current) return;
-    document.querySelectorAll('.nav-menu .nav-item, .nav-links a[href^="#"]').forEach((link) => {
-      link.classList.toggle('active', link === current);
-      link.classList.toggle('is-current', link === current);
+    document.querySelectorAll('.nav-menu .nav-item[href^="#"], .nav-links a[href^="#"]').forEach((link) => {
+      const active = link === current;
+      link.classList.toggle('active', active);
+      link.classList.toggle('is-current', active);
+      if (active) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
     });
   }), { rootMargin: '-32% 0px -58% 0px' });
   document.querySelectorAll('main section[id]').forEach((section) => sectionObserver.observe(section));
@@ -276,7 +315,9 @@ complaintForm?.addEventListener('submit', async (event) => {
   data.anonymous = anonymousCheckbox?.checked ?? true;
   try {
     const result = await apiFetch(COUNCIL_API_URL, { action: 'submit', ...data });
-    feedback.textContent = 'ได้รับข้อมูลเรียบร้อยแล้ว ขอบคุณที่ร่วมเป็นเสียงสำคัญในการพัฒนาโรงเรียน';
+    feedback.textContent = window.COUNCIL_ENVIRONMENT === 'staging'
+      ? 'บันทึกข้อมูลไว้ในเว็บทดลองบนเบราว์เซอร์เครื่องนี้แล้ว ไม่ได้ส่งให้สภาจริง'
+      : 'ได้รับข้อมูลเรียบร้อยแล้ว ขอบคุณที่ร่วมเป็นเสียงสำคัญในการพัฒนาโรงเรียน';
     feedback.className = 'form-status success';
     complaintForm.reset();
     if (contactFields) contactFields.classList.add('hidden');
