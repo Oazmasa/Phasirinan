@@ -3882,9 +3882,27 @@ body.ambient-site {
   .ambient-site .directory-hero {
     padding: 2rem 0 1.65rem;
   }
+  .ambient-site .directory-hero-grid {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+  .ambient-site .directory-art {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.9rem;
+    text-align: left;
+  }
   .ambient-site .directory-number {
-    font-size: 4rem;
+    font-size: 3.6rem;
     letter-spacing: -2px;
+  }
+  .ambient-site .directory-art-caption {
+    margin-top: 0;
+  }
+  .ambient-site .directory-intro .button {
+    width: 100%;
+    white-space: nowrap;
   }
   .ambient-site .directory-nav-wrap {
     margin-top: 1.75rem;
@@ -3899,11 +3917,15 @@ body.ambient-site {
     min-height: 38px;
   }
   .ambient-site .directory-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.45rem;
     margin-bottom: 1.25rem;
     padding-bottom: 0.9rem;
   }
   .ambient-site .directory-heading p {
     font-size: 0.82rem;
+    text-align: left;
   }
   .ambient-site .committee-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
