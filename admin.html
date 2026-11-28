@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=v5-20261128">
+  <link rel="stylesheet" href="style.css?v=v6-20261128">
 </head>
 <body class="admin-page admin-violet">
   <canvas class="admin-stars" id="adminStars" aria-hidden="true"></canvas>
@@ -121,8 +121,43 @@
           </section>
 
           <section class="admin-view" data-panel="complaints">
-            <div class="workspace-heading"><div><span class="admin-eyebrow">เสียงจากนักเรียน</span><h2>ข้อร้องเรียน</h2><p>อ่านรายละเอียดและอัปเดตความคืบหน้าของแต่ละเรื่อง</p></div><select class="admin-select" id="statusFilter"><option value="">ทุกสถานะ</option><option value="ใหม่">ใหม่</option><option value="กำลังดำเนินการ">กำลังดำเนินการ</option><option value="เสร็จสิ้น">เสร็จสิ้น</option></select></div>
-            <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>วันที่</th><th>หัวข้อ / หมวดหมู่</th><th>รายละเอียด</th><th>ผู้ส่ง</th><th>สถานะ</th></tr></thead><tbody id="recordsBody"></tbody></table><div class="admin-empty" id="emptyState">ยังไม่มีรายการ หรือยังไม่ได้เชื่อมต่อระบบ</div></div>
+            <div class="workspace-heading">
+              <div>
+                <span class="admin-eyebrow">เสียงจากนักเรียน · บอร์ด 3 สถานะ</span>
+                <h2>ข้อร้องเรียนและข้อเสนอแนะ</h2>
+                <p>แบ่งรายการเป็น 3 ช่องชัดเจน (ข้อความใหม่ / กำลังดำเนินการ / เสร็จสิ้น) ข้อความยาวจะย่อให้อ่านง่ายพร้อมปุ่มกดขยาย</p>
+              </div>
+              <select class="admin-select" id="statusFilter">
+                <option value="">แสดงครบทั้ง 3 ช่อง</option>
+                <option value="ใหม่">เน้นเฉพาะ: ข้อความใหม่</option>
+                <option value="กำลังดำเนินการ">เน้นเฉพาะ: กำลังดำเนินการ</option>
+                <option value="เสร็จสิ้น">เน้นเฉพาะ: เสร็จสิ้นแล้ว</option>
+              </select>
+            </div>
+            <div class="complaints-kanban" id="complaintsKanban">
+              <div class="kanban-col is-new" data-col-status="ใหม่">
+                <div class="kanban-col-head">
+                  <span class="kanban-col-title"><i class="kanban-dot"></i> 1. ข้อความใหม่</span>
+                  <b class="kanban-col-count" id="colNewCount">0</b>
+                </div>
+                <div class="kanban-col-body" id="colNewList"></div>
+              </div>
+              <div class="kanban-col is-progress" data-col-status="กำลังดำเนินการ">
+                <div class="kanban-col-head">
+                  <span class="kanban-col-title"><i class="kanban-dot"></i> 2. กำลังดำเนินการ</span>
+                  <b class="kanban-col-count" id="colActiveCount">0</b>
+                </div>
+                <div class="kanban-col-body" id="colActiveList"></div>
+              </div>
+              <div class="kanban-col is-done" data-col-status="เสร็จสิ้น">
+                <div class="kanban-col-head">
+                  <span class="kanban-col-title"><i class="kanban-dot"></i> 3. เสร็จสิ้นแล้ว</span>
+                  <b class="kanban-col-count" id="colDoneCount">0</b>
+                </div>
+                <div class="kanban-col-body" id="colDoneList"></div>
+              </div>
+            </div>
+            <div class="admin-empty admin-hidden" id="emptyState">ยังไม่มีรายการ หรือยังไม่ได้เชื่อมต่อระบบ</div>
           </section>
 
           <section class="admin-view" data-panel="announcements">
@@ -350,7 +385,7 @@
     <img id="postImageLightboxImage" alt="รูปประกาศขนาดเต็ม">
   </dialog>
 
-  <script src="config.js?v=v5-20261128"></script>
+  <script src="config.js?v=v6-20261128"></script>
   <script>
     const API_URL = window.COUNCIL_API_URL || '';
     const $ = (id) => document.getElementById(id);
@@ -554,24 +589,99 @@
       });
       return select;
     }
+    function buildComplaintCard(record) {
+      const card = document.createElement('article');
+      card.className = 'kanban-card';
+
+      const meta = document.createElement('div');
+      meta.className = 'kanban-card-meta';
+      const cat = document.createElement('span');
+      cat.className = 'kanban-cat-pill';
+      cat.textContent = record.category || 'ทั่วไป';
+      const date = document.createElement('time');
+      date.textContent = record.date || '';
+      meta.append(cat, date);
+
+      const title = document.createElement('h4');
+      title.className = 'kanban-card-title';
+      title.textContent = record.title || 'ไม่มีหัวข้อ';
+
+      const detailText = String(record.detail || '').trim();
+      const detail = document.createElement('p');
+      detail.className = 'kanban-card-detail is-clamped';
+      detail.textContent = detailText || '—';
+
+      card.append(meta, title, detail);
+
+      if (detailText.length > 110 || detailText.includes('\n')) {
+        const expandBtn = document.createElement('button');
+        expandBtn.type = 'button';
+        expandBtn.className = 'kanban-expand-btn';
+        expandBtn.textContent = 'อ่านเพิ่มเติม ▾';
+        expandBtn.addEventListener('click', () => {
+          const expanded = !detail.classList.toggle('is-clamped');
+          expandBtn.textContent = expanded ? 'ย่อข้อความ ▴' : 'อ่านเพิ่มเติม ▾';
+        });
+        card.append(expandBtn);
+      }
+
+      const footer = document.createElement('div');
+      footer.className = 'kanban-card-foot';
+      const sender = document.createElement('span');
+      sender.className = 'kanban-sender';
+      sender.textContent = record.anonymous
+        ? 'ผู้ส่ง: ไม่ระบุชื่อ'
+        : `ผู้ส่ง: ${record.senderName || 'ไม่ระบุชื่อ'}${record.senderContact ? ` · ${record.senderContact}` : ''}`;
+      footer.append(sender, statusSelect(record));
+      card.append(footer);
+      return card;
+    }
+
     function renderRecords() {
       const filter = $('statusFilter').value;
-      const shown = records.filter(record => !filter || record.status === filter);
-      $('totalCount').textContent = records.length; $('newCount').textContent = records.filter(r => r.status === 'ใหม่').length;
-      $('activeCount').textContent = records.filter(r => r.status === 'กำลังดำเนินการ').length;
-      $('newBadge').textContent = records.filter(r => r.status === 'ใหม่').length;
-      $('recentRecordsBody').replaceChildren(); $('recordsBody').replaceChildren();
+      const newList = records.filter(r => (r.status || 'ใหม่') === 'ใหม่');
+      const activeList = records.filter(r => r.status === 'กำลังดำเนินการ');
+      const doneList = records.filter(r => r.status === 'เสร็จสิ้น');
+
+      $('totalCount').textContent = records.length;
+      $('newCount').textContent = newList.length;
+      $('activeCount').textContent = activeList.length;
+      $('newBadge').textContent = newList.length;
+
+      $('colNewCount').textContent = newList.length;
+      $('colActiveCount').textContent = activeList.length;
+      $('colDoneCount').textContent = doneList.length;
+
+      const shown = records.filter(record => !filter || (record.status || 'ใหม่') === filter);
+      $('recentRecordsBody').replaceChildren();
       shown.slice(0, 5).forEach(record => {
         const recent = document.createElement('tr');
         [record.date, record.title || 'ไม่มีหัวข้อ', record.category || 'ทั่วไป', record.anonymous ? 'ไม่ระบุชื่อ' : (record.senderName || 'ไม่ระบุชื่อ')].forEach(value => { const td = document.createElement('td'); td.textContent = value; recent.append(td); });
         const recentStatus = document.createElement('td'); recentStatus.append(statusSelect(record)); recent.append(recentStatus); $('recentRecordsBody').append(recent);
       });
-      shown.forEach(record => {
-        const row = document.createElement('tr');
-        [record.date, `${record.title || 'ไม่มีหัวข้อ'}\n${record.category || ''}`, record.detail || '', record.anonymous ? 'ไม่ระบุชื่อ' : `${record.senderName || ''}${record.senderContact ? ` · ${record.senderContact}` : ''}`].forEach((value, i) => { const td = document.createElement('td'); td.textContent = value; if (i === 1) td.className = 'complaint-title-cell'; if (i === 2) td.className = 'complaint-detail-cell'; row.append(td); });
-        const statusCell = document.createElement('td'); statusCell.append(statusSelect(record)); row.append(statusCell); $('recordsBody').append(row);
+      $('recentEmpty').classList.toggle('admin-hidden', shown.length > 0);
+
+      const columns = [
+        { status: 'ใหม่', items: newList, el: $('colNewList'), empty: 'ยังไม่มีข้อความใหม่' },
+        { status: 'กำลังดำเนินการ', items: activeList, el: $('colActiveList'), empty: 'ยังไม่มีรายการที่กำลังดำเนินการ' },
+        { status: 'เสร็จสิ้น', items: doneList, el: $('colDoneList'), empty: 'ยังไม่มีรายการที่เสร็จสิ้น' }
+      ];
+      const board = $('complaintsKanban');
+      board.classList.toggle('is-single-col', Boolean(filter));
+      columns.forEach(col => {
+        const colWrap = board.querySelector(`[data-col-status="${col.status}"]`);
+        if (colWrap) colWrap.classList.toggle('admin-hidden', Boolean(filter && filter !== col.status));
+        col.el.replaceChildren();
+        if (!col.items.length) {
+          const empty = document.createElement('div');
+          empty.className = 'kanban-empty';
+          empty.textContent = col.empty;
+          col.el.append(empty);
+        } else {
+          col.items.forEach(record => col.el.append(buildComplaintCard(record)));
+        }
       });
-      $('recentEmpty').classList.toggle('admin-hidden', shown.length > 0); $('emptyState').classList.toggle('admin-hidden', shown.length > 0);
+      $('emptyState').classList.add('admin-hidden');
     }
     $('statusFilter').addEventListener('change', renderRecords);
     $('refreshButton').addEventListener('click', loadAll);
@@ -804,9 +914,9 @@
     if (matchMedia('(min-width: 900px) and (orientation: landscape)').matches && !reducedMotion) { planet.addEventListener('canplay', () => planet.classList.add('ready'), { once: true }); planet.play().catch(() => {}); }
     if (token) openDashboard();
   </script>
-  <script src="motion.js?v=v5-20261128"></script>
-  <script src="committee.js?v=v5-20261128"></script>
-  <script src="staging-features.js?v=v5-20261128"></script>
-  <script src="polls.js?v=v5-20261128"></script>
+  <script src="motion.js?v=v6-20261128"></script>
+  <script src="committee.js?v=v6-20261128"></script>
+  <script src="staging-features.js?v=v6-20261128"></script>
+  <script src="polls.js?v=v6-20261128"></script>
 </body>
 </html>

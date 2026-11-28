@@ -4815,3 +4815,201 @@ body.ambient-site {
   .poll-submit-btn { width: 100%; justify-content: center; }
   .public-poll-card { border-radius: 1.15rem; padding: 1.15rem 1rem; }
 }
+
+/* ==========================================================================
+   Admin 3-Column Complaints Kanban Board (New / In Progress / Done)
+   ========================================================================== */
+
+.complaints-kanban {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.complaints-kanban.is-single-col {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.kanban-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.024);
+  overflow: hidden;
+}
+
+.kanban-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 13px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.kanban-col-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #f4f0fa;
+}
+
+.kanban-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.kanban-col.is-new .kanban-dot { background: #c084fc; box-shadow: 0 0 10px rgba(192, 132, 252, 0.75); }
+.kanban-col.is-progress .kanban-dot { background: #fbbf24; box-shadow: 0 0 10px rgba(251, 191, 36, 0.75); }
+.kanban-col.is-done .kanban-dot { background: #4ade80; box-shadow: 0 0 10px rgba(74, 222, 128, 0.75); }
+
+.kanban-col-count {
+  min-width: 24px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e4ddf0;
+  font-size: 0.74rem;
+  text-align: center;
+}
+
+.kanban-col-body {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  max-height: 620px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.kanban-card {
+  display: grid;
+  gap: 8px;
+  padding: 13px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(14, 11, 22, 0.78);
+  min-width: 0;
+}
+
+.kanban-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.kanban-cat-pill {
+  font-size: 0.68rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(196, 138, 255, 0.25);
+  background: rgba(147, 18, 255, 0.14);
+  color: #dfc3ff;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kanban-card-meta time {
+  font-size: 0.68rem;
+  color: #968da3;
+}
+
+.kanban-card-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #f7f4fa;
+  overflow-wrap: anywhere;
+}
+
+.kanban-card-detail {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.58;
+  color: #c7bfd2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.kanban-card-detail.is-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.kanban-expand-btn {
+  justify-self: start;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: #cba6f7;
+  font-size: 0.74rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.kanban-expand-btn:hover {
+  color: #e9d5ff;
+  text-decoration: underline;
+}
+
+.kanban-card-foot {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.kanban-sender {
+  font-size: 0.72rem;
+  color: #9e95ab;
+  overflow-wrap: anywhere;
+}
+
+.kanban-card-foot .status-control {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 10px;
+  font-size: 0.78rem;
+}
+
+.kanban-empty {
+  padding: 22px 12px;
+  text-align: center;
+  font-size: 0.78rem;
+  color: #8b8298;
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+}
+
+.admin-secondary-button.danger-btn {
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fca5a5;
+}
+
+.admin-secondary-button.danger-btn:hover {
+  background: rgba(239, 68, 68, 0.16);
+}
+
+@media (max-width: 1080px) {
+  .complaints-kanban {
+    grid-template-columns: 1fr;
+  }
+  .kanban-col-body {
+    max-height: 420px;
+  }
+}

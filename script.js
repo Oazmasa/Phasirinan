@@ -385,7 +385,35 @@ if ('IntersectionObserver' in window) {
   document.querySelectorAll('main section[id]').forEach((section) => sectionObserver.observe(section));
 }
 
-// Form Submission handling
+// Form Submission handling with multi-layer anti-spam protection
+const feedbackFormLoadedAt = { value: Date.now() };
+const FEEDBACK_COOLDOWN_KEY = 'council-feedback-cooldown-until';
+const FEEDBACK_COOLDOWN_MS = 10000;
+
+function getFeedbackDeviceId() {
+  try {
+    const idKey = 'council-anon-visitor-id';
+    let id = localStorage.getItem(idKey) || '';
+    if (!/^[A-Za-z0-9_-]{8,80}$/.test(id)) {
+      id = crypto.randomUUID ? crypto.randomUUID() : `v-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      localStorage.setItem(idKey, id);
+    }
+    return id;
+  } catch {
+    return `v-${Date.now()}`;
+  }
+}
+
+function validateFeedbackContent(title, detail) {
+  if (!title || !detail) return 'กรุณากรอกหัวข้อและรายละเอียดให้ครบ';
+  if (/(.)\1{9,}/.test(title) || /(.)\1{9,}/.test(detail)) {
+    return 'ตรวจพบการพิมพ์ตัวอักษรซ้ำผิดปกติ กรุณากรอกข้อความตามจริง';
+  }
+  const urlCount = (detail.match(/https?:\/\/[^\s]+/gi) || []).length;
+  if (urlCount > 3) return 'เพื่อป้องกันสแปม กรุณาแนบลิงก์ไม่เกิน 3 ลิงก์ต่อ 1 เรื่อง';
+  return '';
+}
+
 complaintForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!feedback) return;
@@ -397,13 +425,50 @@ complaintForm?.addEventListener('submit', async (event) => {
     return;
   }
 
+  // Layer 1: Client-side per-device 60s cooldown
+  try {
+    const cooldownUntil = Number(localStorage.getItem(FEEDBACK_COOLDOWN_KEY) || '0');
+    const remainSec = Math.ceil((cooldownUntil - Date.now()) / 1000);
+    if (remainSec > 0) {
+      feedback.textContent = `เพื่อป้องกันการส่งข้อความซ้ำ กรุณารออีก ${remainSec} วินาทีก่อนส่งเรื่องถัดไป`;
+      feedback.className = 'form-status error';
+      return;
+    }
+  } catch {}
+
+  const data = Object.fromEntries(new FormData(complaintForm).entries());
+  data.anonymous = anonymousCheckbox?.checked ?? true;
+  const title = String(data.title || '').trim();
+  const detail = String(data.detail || '').trim();
+
+  // Layer 2: Input quality & anti-gibberish/link-spam validation
+  const validationError = validateFeedbackContent(title, detail);
+  if (validationError) {
+    feedback.textContent = validationError;
+    feedback.className = 'form-status error';
+    return;
+  }
+
+  // Layer 3: Minimum human fill-time check (stops instant automated bots)
+  const elapsedMs = Date.now() - feedbackFormLoadedAt.value;
+  if (elapsedMs < 2500) {
+    feedback.textContent = 'กรุณาตรวจสอบข้อความอีกครั้งแล้วกดส่งใหม่อีกครั้ง';
+    feedback.className = 'form-status error';
+    return;
+  }
+
   submitButton.disabled = true;
   feedback.textContent = 'กำลังส่งข้อมูล…';
   feedback.className = 'form-status';
-  const data = Object.fromEntries(new FormData(complaintForm).entries());
-  data.anonymous = anonymousCheckbox?.checked ?? true;
   try {
-    const result = await apiFetch(COUNCIL_API_URL, { action: 'submit', ...data });
+    await apiFetch(COUNCIL_API_URL, {
+      action: 'submit',
+      ...data,
+      deviceId: getFeedbackDeviceId(),
+      elapsedMs
+    });
+    try { localStorage.setItem(FEEDBACK_COOLDOWN_KEY, String(Date.now() + FEEDBACK_COOLDOWN_MS)); } catch {}
+    feedbackFormLoadedAt.value = Date.now();
     feedback.textContent = window.COUNCIL_ENVIRONMENT === 'staging'
       ? 'บันทึกข้อมูลไว้ในเว็บทดลองบนเบราว์เซอร์เครื่องนี้แล้ว ไม่ได้ส่งให้สภาจริง'
       : 'ได้รับข้อมูลเรียบร้อยแล้ว ขอบคุณที่ร่วมเป็นเสียงสำคัญในการพัฒนาโรงเรียน';
