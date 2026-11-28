@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=v4-20261128">
+  <link rel="stylesheet" href="style.css?v=v5-20261128">
 </head>
 <body class="admin-page admin-violet">
   <canvas class="admin-stars" id="adminStars" aria-hidden="true"></canvas>
@@ -60,6 +60,7 @@
           <button class="admin-nav-button" data-view="announcements"><span>▤</span> ข่าวสารและประกาศ</button>
           <button class="admin-nav-button" data-view="policies"><span>✦</span> นโยบาย</button>
           <button class="admin-nav-button" data-view="events"><span>▦</span> กิจกรรม/วาระ</button>
+          <button class="admin-nav-button" data-view="polls"><span>◉</span> โหวตออนไลน์</button>
           <button class="admin-nav-button" data-view="committee"><span>♙</span> คณะกรรมการ</button>
           <button class="admin-nav-button" data-view="data"><span>⟳</span> สำรองและประวัติ</button>
           <button class="admin-nav-button" data-view="account"><span>⚙</span> ตั้งค่าบัญชี</button>
@@ -192,6 +193,106 @@
             </div>
           </section>
 
+          <section class="admin-view" data-panel="polls">
+            <div class="workspace-heading">
+              <div>
+                <span class="admin-eyebrow">ระบบโหวตออนไลน์พร้อมกันสแปม 4 ชั้น</span>
+                <h2>โหวตออนไลน์</h2>
+                <p>สร้างหัวข้อโหวต กำหนดวัตถุประสงค์และวันเวลาเปิด–ปิดอัตโนมัติ — จะแสดงบนหน้าแรกเฉพาะช่วงที่มีโพลเปิดใช้งาน และซ่อนเองอัตโนมัติเมื่อไม่มีโหวต</p>
+              </div>
+            </div>
+            <div class="announcement-layout">
+              <form id="pollForm" class="admin-editor">
+                <input type="hidden" id="pollId">
+                <div class="editor-heading">
+                  <div>
+                    <span class="admin-eyebrow">ตั้งค่าโพล</span>
+                    <h3 id="pollEditorTitle">สร้างหัวข้อโหวตใหม่</h3>
+                  </div>
+                  <span class="editor-icon">◉</span>
+                </div>
+
+                <label for="pollTitle">หัวข้อการโหวต</label>
+                <input id="pollTitle" maxlength="180" required placeholder="เช่น โหวตเลือกธีมงานกีฬาสีประจำปี ๒๕๖๙">
+
+                <label for="pollPurpose">โหวตเพื่ออะไร / วัตถุประสงค์ <span class="field-hint">แสดงเด่นบนหน้าแรกเพื่อให้นักเรียนรู้เหตุผลการโหวต</span></label>
+                <input id="pollPurpose" maxlength="240" required placeholder="เช่น รวบรวมเสียงส่วนใหญ่เพื่อเสนอคณะกรรมการจัดงานจริง">
+
+                <label for="pollDescription">รายละเอียดเพิ่มเติม <span class="field-hint">ไม่บังคับ</span></label>
+                <textarea id="pollDescription" maxlength="1000" rows="3" placeholder="อธิบายกติกาหรือรายละเอียดเพิ่มเติมของตัวเลือก"></textarea>
+
+                <label for="pollOptions">ตัวเลือกในการโหวต <span class="field-hint">พิมพ์แยกบรรทัด (อย่างน้อย 2 ตัวเลือก สูงสุด 10 ตัวเลือก)</span></label>
+                <textarea id="pollOptions" maxlength="2000" rows="4" required placeholder="ตัวเลือกที่ 1&#10;ตัวเลือกที่ 2&#10;ตัวเลือกที่ 3"></textarea>
+
+                <div class="poll-time-grid">
+                  <div>
+                    <label for="pollStartAt">วัน–เวลาเปิดโหวต</label>
+                    <input id="pollStartAt" type="datetime-local" required>
+                  </div>
+                  <div>
+                    <label for="pollEndAt">วัน–เวลาปิดโหวต</label>
+                    <input id="pollEndAt" type="datetime-local" required>
+                  </div>
+                </div>
+                <div class="poll-quick-presets" aria-label="ตั้งเวลาด่วน">
+                  <button type="button" class="poll-preset-btn" data-poll-preset="now-1h">เปิดตอนนี้ (1 ชม.)</button>
+                  <button type="button" class="poll-preset-btn" data-poll-preset="now-24h">เปิดตอนนี้ (24 ชม.)</button>
+                  <button type="button" class="poll-preset-btn" data-poll-preset="now-7d">เปิดตอนนี้ (7 วัน)</button>
+                  <button type="button" class="poll-preset-btn" data-poll-preset="upcoming-1h">เริ่มในอีก 1 ชม.</button>
+                </div>
+
+                <label for="pollAntiSpamMode">โหมดป้องกันสแปม</label>
+                <select id="pollAntiSpamMode" class="admin-select">
+                  <option value="device">โหวตด่วน (ล็อก 1 เครื่อง/สิทธิ์ + Rate Limit + กับดักบอต)</option>
+                  <option value="code">รหัสโหวตใช้ครั้งเดียว 6 หลัก (กันสแปมเข้มข้น 100%)</option>
+                </select>
+
+                <div id="pollCodeTools" class="poll-code-tools admin-hidden">
+                  <div class="poll-code-tools-head">
+                    <strong>จัดการรหัสโหวตใช้ครั้งเดียว (6 หลัก)</strong>
+                    <span id="pollCodeSummary" class="field-hint">ยังไม่มีรหัส</span>
+                  </div>
+                  <div class="poll-code-gen-row">
+                    <input id="pollCodeCount" type="number" min="1" max="500" value="10" aria-label="จำนวนรหัสที่จะสุ่ม">
+                    <button id="generatePollCodesBtn" class="admin-secondary-button" type="button">＋ สุ่มรหัสเพิ่ม</button>
+                    <button id="copyPollCodesBtn" class="admin-secondary-button" type="button">คัดลอกรหัสที่ยังไม่ใช้</button>
+                  </div>
+                  <textarea id="pollCodesInput" rows="3" placeholder="รหัส 6 หลัก แยกบรรทัด เช่น A8K2P9 (กดสุ่มด้านบนได้เลย)"></textarea>
+                </div>
+
+                <div class="poll-toggle-stack">
+                  <label class="poll-check-row"><input id="pollShowLiveResults" type="checkbox" checked><span>แสดงผลโหวตแบบเรียลไทม์หลังโหวต</span></label>
+                  <label class="poll-check-row"><input id="pollShowResultsAfterEnd" type="checkbox"><span>ค้างผลสรุปไว้บนหน้าแรกหลังปิดโหวต (ถ้าไม่ติ๊ก หน้าโหวตจะซ่อนเองทันทีเมื่อหมดเวลา)</span></label>
+                </div>
+
+                <label for="pollStatus">การแสดงผลบนหน้าแรก</label>
+                <select id="pollStatus" class="admin-select">
+                  <option value="เผยแพร่">เผยแพร่บนหน้าแรก (แสดงตามเวลาที่ตั้ง)</option>
+                  <option value="ซ่อน">ซ่อนจากหน้าแรก (ไม่แสดงบนหน้าเว็บหลัก)</option>
+                </select>
+
+                <div class="editor-actions">
+                  <button class="admin-primary-button" type="submit" id="savePollButton">บันทึกหัวข้อโหวต <span>↗</span></button>
+                  <button class="admin-secondary-button admin-hidden" type="button" id="cancelPollEditButton">ยกเลิกแก้ไข</button>
+                </div>
+                <p class="admin-message" id="pollMessage" role="status" aria-live="polite"></p>
+              </form>
+
+              <div class="announcement-list-panel">
+                <div class="admin-section-head">
+                  <div>
+                    <h3>รายการโหวตและผลคะแนนสด</h3>
+                    <p>ควบคุมเปิด–ปิดฉุกเฉิน ดูคะแนนเรียลไทม์ หรือซ่อนออกจากหน้าแรกได้ในคลิกเดียว</p>
+                  </div>
+                  <button id="newPollButton" class="admin-text-button" type="button">＋ โพลใหม่</button>
+                </div>
+                <div id="adminPollList" class="announcement-list">
+                  <div class="admin-empty">กำลังโหลดรายการโหวต…</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
           <section class="admin-view" data-panel="committee">
             <div class="workspace-heading"><div><span class="admin-eyebrow">ทำเนียบคณะกรรมการ</span><h2>คณะกรรมการ</h2><p>แก้ไขชื่อจริง ตำแหน่ง ชั้นเรียน รูปภาพ และเขียนประวัติส่วนตัวของคณะกรรมการแต่ละคน</p></div></div>
             <div class="announcement-layout committee-admin-layout">
@@ -249,7 +350,7 @@
     <img id="postImageLightboxImage" alt="รูปประกาศขนาดเต็ม">
   </dialog>
 
-  <script src="config.js?v=v4-20261128"></script>
+  <script src="config.js?v=v5-20261128"></script>
   <script>
     const API_URL = window.COUNCIL_API_URL || '';
     const $ = (id) => document.getElementById(id);
@@ -703,8 +804,9 @@
     if (matchMedia('(min-width: 900px) and (orientation: landscape)').matches && !reducedMotion) { planet.addEventListener('canplay', () => planet.classList.add('ready'), { once: true }); planet.play().catch(() => {}); }
     if (token) openDashboard();
   </script>
-  <script src="motion.js?v=v4-20261128"></script>
-  <script src="committee.js?v=v4-20261128"></script>
-  <script src="staging-features.js?v=v4-20261128"></script>
+  <script src="motion.js?v=v5-20261128"></script>
+  <script src="committee.js?v=v5-20261128"></script>
+  <script src="staging-features.js?v=v5-20261128"></script>
+  <script src="polls.js?v=v5-20261128"></script>
 </body>
 </html>
