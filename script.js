@@ -34,14 +34,15 @@ async function loadPublicPolicies() {
       const card = document.createElement('article');
       card.className = 'policy-card';
       const inlinePolicyImg = /^data:image\/(jpeg|jpg|png|webp|gif|avif);base64,/i.test(String(policy.imageDataUrl || policy.imageUrl || '')) ? (policy.imageDataUrl || policy.imageUrl) : '';
-      if (inlinePolicyImg || policy.hasImage || /^https?:\/\//i.test(String(policy.imageUrl || ''))) {
+      const hasHttpPolicyImg = /^https?:\/\//i.test(String(policy.imageUrl || ''));
+      if (inlinePolicyImg || policy.hasImage || hasHttpPolicyImg) {
         const image = document.createElement('img');
         image.className = 'policy-card-image';
-        if (inlinePolicyImg) image.src = inlinePolicyImg;
-        else if (/^https?:\/\//i.test(String(policy.imageUrl || ''))) image.src = policy.imageUrl;
+        image.hidden = true;
         image.alt = `ภาพประกอบนโยบาย: ${policy.title || ''}`;
         image.loading = 'eager';
         image.decoding = 'async';
+        image.referrerPolicy = 'no-referrer';
         image.tabIndex = 0;
         image.setAttribute('role', 'button');
         image.setAttribute('aria-label', `ขยายภาพนโยบาย: ${policy.title || ''}`);
@@ -49,16 +50,39 @@ async function loadPublicPolicies() {
         image.addEventListener('keydown', event => {
           if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openPublicPostImage(image); }
         });
+        let triedApiFallback = false;
+        const loadPolicyImageViaApi = () => {
+          if (triedApiFallback || !policy.id) { image.remove(); return; }
+          triedApiFallback = true;
+          apiFetch(COUNCIL_API_URL, { action: 'publicPolicyImage', id: policy.id })
+            .then(imageResult => {
+              if (/^data:image\/(jpeg|jpg|png|webp|gif|avif);base64,/i.test(String(imageResult.dataUrl || ''))) {
+                image.src = imageResult.dataUrl;
+              } else {
+                image.remove();
+              }
+            })
+            .catch(() => image.remove());
+        };
+        image.addEventListener('load', () => {
+          if (image.naturalWidth > 0) image.hidden = false;
+          else loadPolicyImageViaApi();
+        });
+        image.addEventListener('error', () => {
+          loadPolicyImageViaApi();
+        });
         card.append(image);
-        if (policy.hasImage && !image.src) {
-          const loadImage = () => {
+        if (inlinePolicyImg) {
+          image.src = inlinePolicyImg;
+        } else if (policy.hasImage) {
+          const triggerLoad = () => {
             if (observer) observer.unobserve(image);
-            apiFetch(COUNCIL_API_URL, { action: 'publicPolicyImage', id: policy.id })
-              .then(imageResult => { if (/^data:image\/(jpeg|jpg|png|webp|gif|avif);base64,/i.test(String(imageResult.dataUrl || ''))) image.src = imageResult.dataUrl; else image.remove(); })
-              .catch(() => image.remove());
+            loadPolicyImageViaApi();
           };
-          const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) loadImage(); }) : null;
-          if (observer) observer.observe(image); else loadImage();
+          const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) triggerLoad(); }) : null;
+          if (observer) observer.observe(card); else triggerLoad();
+        } else if (hasHttpPolicyImg) {
+          image.src = policy.imageUrl;
         }
       }
       const number = document.createElement('span');
@@ -116,6 +140,7 @@ async function loadPublicAnnouncements() {
       if (safeImageUrl || inlineImageData || hasDeferredImage) {
         const image = document.createElement('img');
         image.className = 'announcement-image';
+        image.hidden = true;
         image.alt = 'รูปภาพประกาศ';
         image.loading = 'eager';
         image.decoding = 'async';
@@ -145,22 +170,47 @@ async function loadPublicAnnouncements() {
           if (imageLink) imageLink.hidden = false;
         });
         image.addEventListener('load', () => {
-          image.hidden = false;
-          if (imageLink) imageLink.hidden = true;
+          if (image.naturalWidth > 0) {
+            image.hidden = false;
+            if (imageLink) imageLink.hidden = true;
+          } else {
+            image.hidden = true;
+            if (imageLink) imageLink.hidden = false;
+          }
         });
 
         if (inlineImageData) {
           image.src = inlineImageData;
         } else if (hasDeferredImage) {
           apiFetch(COUNCIL_API_URL, { action: 'publicAnnouncementImage', id: post.imageId || post.id })
-            .then(imageResult => { if (imageResult.dataUrl) image.src = imageResult.dataUrl; else image.remove(); })
-            .catch(() => image.remove());
+            .then(imageResult => {
+              if (/^data:image\/(jpeg|jpg|png|webp|gif|avif);base64,/i.test(String(imageResult.dataUrl || ''))) {
+                image.src = imageResult.dataUrl;
+              } else {
+                image.remove();
+                if (imageLink) imageLink.hidden = false;
+              }
+            })
+            .catch(() => {
+              image.remove();
+              if (imageLink) imageLink.hidden = false;
+            });
         } else {
           const imageId = safeImageUrl.searchParams.get('id');
           if (imageId) {
             apiFetch(COUNCIL_API_URL, { action: 'publicAnnouncementImage', id: imageId })
-              .then(imageResult => { if (imageResult.dataUrl) image.src = imageResult.dataUrl; else if (imageLink) imageLink.hidden = false; })
-              .catch(() => { if (imageLink) imageLink.hidden = false; });
+              .then(imageResult => {
+                if (/^data:image\/(jpeg|jpg|png|webp|gif|avif);base64,/i.test(String(imageResult.dataUrl || ''))) {
+                  image.src = imageResult.dataUrl;
+                } else {
+                  image.remove();
+                  if (imageLink) imageLink.hidden = false;
+                }
+              })
+              .catch(() => {
+                image.remove();
+                if (imageLink) imageLink.hidden = false;
+              });
           } else {
             image.src = safeImageUrl.href;
           }
@@ -222,20 +272,34 @@ if (anonymousCheckbox && contactFields) {
   });
 }
 
-menuToggle?.addEventListener('click', () => {
-  const open = navLinks?.classList.toggle('open') ?? false;
+const setMobileMenuOpen = (open) => {
+  if (!navLinks || !menuToggle) return;
+  navLinks.classList.toggle('open', open);
   menuToggle.setAttribute('aria-expanded', String(open));
+  menuToggle.setAttribute('aria-label', open ? 'ปิดเมนู' : 'เปิดเมนู');
+};
+
+menuToggle?.addEventListener('click', (event) => {
+  event.stopPropagation();
+  const nextOpen = !navLinks?.classList.contains('open');
+  setMobileMenuOpen(nextOpen);
 });
 
 navLinks?.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => {
-  navLinks.classList.remove('open');
-  menuToggle?.setAttribute('aria-expanded', 'false');
+  setMobileMenuOpen(false);
 }));
 
-menuToggle?.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') {
-    navLinks?.classList.remove('open');
-    menuToggle.setAttribute('aria-expanded', 'false');
+document.addEventListener('click', (event) => {
+  if (!navLinks?.classList.contains('open')) return;
+  const target = event.target;
+  if (navLinks.contains(target) || menuToggle?.contains(target)) return;
+  setMobileMenuOpen(false);
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && navLinks?.classList.contains('open')) {
+    setMobileMenuOpen(false);
+    menuToggle?.focus();
   }
 });
 

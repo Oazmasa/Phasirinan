@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=v3-20261128">
+  <link rel="stylesheet" href="style.css?v=v4-20261128">
 </head>
 <body class="admin-page admin-violet">
   <canvas class="admin-stars" id="adminStars" aria-hidden="true"></canvas>
@@ -249,7 +249,7 @@
     <img id="postImageLightboxImage" alt="รูปประกาศขนาดเต็ม">
   </dialog>
 
-  <script src="config.js?v=v3-20261128"></script>
+  <script src="config.js?v=v4-20261128"></script>
   <script>
     const API_URL = window.COUNCIL_API_URL || '';
     const $ = (id) => document.getElementById(id);
@@ -703,8 +703,8 @@
     if (matchMedia('(min-width: 900px) and (orientation: landscape)').matches && !reducedMotion) { planet.addEventListener('canplay', () => planet.classList.add('ready'), { once: true }); planet.play().catch(() => {}); }
     if (token) openDashboard();
   </script>
-  <script src="motion.js?v=v3-20261128"></script>
-  <script src="committee.js?v=v3-20261128"></script>
-  <script src="staging-features.js?v=v3-20261128"></script>
+  <script src="motion.js?v=v4-20261128"></script>
+  <script src="committee.js?v=v4-20261128"></script>
+  <script src="staging-features.js?v=v4-20261128"></script>
 </body>
 </html>
