@@ -5,6 +5,9 @@
     department: 'หัวหน้าฝ่าย',
     member: 'คณะกรรมการ'
   };
+  const photoCache = new Map();
+  const isLiveApi = () => Boolean(window.COUNCIL_API_URL && typeof window.councilApi === 'function' && window.COUNCIL_ENVIRONMENT !== 'staging');
+  const getAdminToken = () => sessionStorage.getItem('councilAdminToken') || '';
 
   function isActualMember(member) {
     const name = String(member?.name || '').trim();
@@ -16,6 +19,45 @@
       const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
       return Array.isArray(value) ? value.filter(isActualMember) : null;
     } catch { return null; }
+  }
+
+  function writeMembersCache(members) {
+    try {
+      const compact = isLiveApi()
+        ? members.map(m => ({ ...m, photo: m.photo && m.photo.length < 35000 ? m.photo : '' }))
+        : members;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
+    } catch { /* Ignore quota limits on cache */ }
+  }
+
+  function loadDeferredPhoto(member, container) {
+    if (!member) return;
+    const cached = member.photo || photoCache.get(member.id) || '';
+    if (cached) {
+      const img = document.createElement('img');
+      img.src = cached;
+      img.alt = `รูปของ ${member.name}`;
+      img.loading = 'lazy';
+      container.replaceChildren(img);
+      return;
+    }
+    const initials = document.createElement('span');
+    initials.textContent = (member.name || 'ส').trim().slice(0, 1);
+    container.replaceChildren(initials);
+    if (!member.hasPhoto || !isLiveApi()) return;
+    window.councilApi({ action: 'publicCommitteePhoto', id: member.id })
+      .then(res => {
+        if (res?.ok && res.dataUrl) {
+          photoCache.set(member.id, res.dataUrl);
+          member.photo = res.dataUrl;
+          const img = document.createElement('img');
+          img.src = res.dataUrl;
+          img.alt = `รูปของ ${member.name}`;
+          img.loading = 'lazy';
+          container.replaceChildren(img);
+        }
+      })
+      .catch(() => {});
   }
 
   function parseCards(root) {
@@ -36,18 +78,44 @@
       };
     })).filter(isActualMember);
   }
-  async function ensureMembers() {
+
+  async function fetchRemoteMembers(forAdmin = false) {
+    if (!isLiveApi()) return null;
+    try {
+      const token = getAdminToken();
+      const payload = forAdmin && token ? { action: 'listCommittee', token } : { action: 'publicCommittee' };
+      const res = await window.councilApi(payload);
+      if (res?.ok && Array.isArray(res.members)) {
+        const clean = res.members.filter(isActualMember).map(m => ({
+          ...m,
+          photo: photoCache.get(m.id) || m.photo || ''
+        }));
+        writeMembersCache(clean);
+        return clean;
+      }
+    } catch { /* Fall back to local cache if Apps Script has not been re-deployed yet */ }
+    return null;
+  }
+
+  async function ensureMembers(forAdmin = false) {
+    if (isLiveApi()) {
+      const remote = await fetchRemoteMembers(forAdmin);
+      if (remote) return remote;
+    }
     const existing = readMembers();
     if (existing) return existing;
     let defaults = [];
     if (document.querySelector('.executive-grid')) defaults = parseCards(document);
     else {
-      const response = await fetch('team.html', { cache: 'no-store' });
-      if (!response.ok) throw new Error('โหลดรายชื่อเริ่มต้นไม่สำเร็จ');
-      const template = new DOMParser().parseFromString(await response.text(), 'text/html');
-      defaults = parseCards(template);
+      try {
+        const response = await fetch('team.html', { cache: 'no-store' });
+        if (response.ok) {
+          const template = new DOMParser().parseFromString(await response.text(), 'text/html');
+          defaults = parseCards(template);
+        }
+      } catch { /* Ignore */ }
     }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(defaults));
+    writeMembersCache(defaults);
     return defaults;
   }
 
@@ -88,11 +156,7 @@
         number.append(document.createTextNode(String(index + 1).padStart(2, '0')));
         const badge = document.createElement('span'); badge.textContent = groups[group]; number.append(badge);
         const portrait = document.createElement('div'); portrait.className = 'committee-portrait';
-        if (member.photo) {
-          const image = document.createElement('img'); image.src = member.photo; image.alt = `รูปของ ${member.name}`; image.loading = 'lazy'; portrait.append(image);
-        } else {
-          const initials = document.createElement('span'); initials.textContent = member.name.trim().slice(0, 1); portrait.append(initials);
-        }
+        loadDeferredPhoto(member, portrait);
         const name = document.createElement('h3'); name.textContent = member.name;
         const position = document.createElement('p'); position.textContent = member.position || groups[group];
         const schoolClass = document.createElement('div'); schoolClass.className = 'member-class';
@@ -118,17 +182,7 @@
     const dialog = document.getElementById('memberProfileModal');
     if (!dialog) return;
     const portraitBox = document.getElementById('modalMemberPortrait');
-    portraitBox.replaceChildren();
-    if (member.photo) {
-      const img = document.createElement('img');
-      img.src = member.photo;
-      img.alt = `รูปของ ${member.name}`;
-      portraitBox.append(img);
-    } else {
-      const initial = document.createElement('span');
-      initial.textContent = (member.name || 'ส').trim().slice(0, 1);
-      portraitBox.append(initial);
-    }
+    loadDeferredPhoto(member, portraitBox);
     document.getElementById('modalMemberGroup').textContent = groups[member.group] || 'คณะกรรมการ';
     document.getElementById('modalMemberName').textContent = member.name || 'ไม่ระบุชื่อ';
     document.getElementById('modalMemberRole').textContent = member.position || groups[member.group] || '';
@@ -175,17 +229,16 @@
       if (event.target === dialog) dialog.close();
     });
   }
-  const escapeText = (value) => String(value || '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 
   function compressPhoto(file) {
     return createImageBitmap(file).then(bitmap => {
-      const scale = Math.min(1, 900 / Math.max(bitmap.width, bitmap.height));
+      const scale = Math.min(1, 640 / Math.max(bitmap.width, bitmap.height));
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(bitmap.width * scale));
       canvas.height = Math.max(1, Math.round(bitmap.height * scale));
       canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       bitmap.close();
-      return canvas.toDataURL('image/jpeg', 0.82);
+      return canvas.toDataURL('image/jpeg', 0.8);
     });
   }
 
@@ -199,6 +252,7 @@
     const preview = $('committeePhotoPreview');
     const image = $('committeePhotoPreviewImage');
     let members = [];
+    let removePhotoFlag = false;
 
     function showPreview(src) {
       if (src) { image.src = src; preview.classList.remove('admin-hidden'); }
@@ -207,20 +261,22 @@
 
     function resetForm() {
       form.reset(); $('committeeId').value = ''; $('committeePhotoData').value = '';
+      removePhotoFlag = false;
       $('committeeEditorTitle').textContent = isEn ? 'Add Member' : 'เพิ่มคณะกรรมการ';
       $('saveCommitteeButton').innerHTML = isEn ? 'Save Member <span aria-hidden="true">↗</span>' : 'บันทึกข้อมูล <span aria-hidden="true">↗</span>';
       $('cancelCommitteeEdit').classList.add('admin-hidden'); $('committeeMessage').textContent = '';
       showPreview('');
     }
 
-    function save(action, detail) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+    function syncLocal(action, detail) {
+      writeMembersCache(members);
       renderAdmin();
       window.CouncilStagingAudit?.(isEn ? 'Committee' : 'คณะกรรมการ', action, detail);
       document.dispatchEvent(new CustomEvent('committee:updated', { detail: members }));
     }
 
     function editMember(member) {
+      removePhotoFlag = false;
       $('committeeId').value = member.id;
       $('committeeGroup').value = member.group;
       $('committeeName').value = member.name;
@@ -229,12 +285,22 @@
       if ($('committeeMotto')) $('committeeMotto').value = member.motto || '';
       if ($('committeeBio')) $('committeeBio').value = member.bio || '';
       if ($('committeeContact')) $('committeeContact').value = member.contact || '';
-      $('committeePhotoData').value = member.photo || '';
+      const existingPhoto = member.photo || photoCache.get(member.id) || '';
+      $('committeePhotoData').value = existingPhoto;
       $('committeeEditorTitle').textContent = isEn ? 'Edit Member' : 'แก้ไขข้อมูลคณะกรรมการ';
       $('saveCommitteeButton').innerHTML = isEn ? 'Save Changes <span aria-hidden="true">↗</span>' : 'บันทึกการแก้ไข <span aria-hidden="true">↗</span>';
       $('cancelCommitteeEdit').classList.remove('admin-hidden');
       $('committeeMessage').textContent = '';
-      showPreview(member.photo || '');
+      showPreview(existingPhoto);
+      if (!existingPhoto && member.hasPhoto && isLiveApi()) {
+        window.councilApi({ action: 'publicCommitteePhoto', id: member.id }).then(res => {
+          if (res?.ok && res.dataUrl && $('committeeId').value === member.id) {
+            photoCache.set(member.id, res.dataUrl);
+            member.photo = res.dataUrl;
+            showPreview(res.dataUrl);
+          }
+        }).catch(() => {});
+      }
       $('committeeName').focus();
     }
 
@@ -243,8 +309,7 @@
       list.replaceChildren(...members.map(member => {
         const row = document.createElement('article'); row.className = 'committee-admin-row';
         const portrait = document.createElement('div'); portrait.className = 'committee-admin-portrait';
-        if (member.photo) { const photo = document.createElement('img'); photo.src = member.photo; photo.alt = `${isEn ? 'Photo of' : 'รูปของ'} ${member.name}`; portrait.append(photo); }
-        else { portrait.textContent = (member.name || (isEn ? 'M' : 'สภา')).trim().slice(0, 1); }
+        loadDeferredPhoto(member, portrait);
         const details = document.createElement('div'); details.className = 'committee-admin-details';
         const name = document.createElement('strong'); name.textContent = member.name || (isEn ? 'Unnamed' : 'ยังไม่ระบุชื่อ');
         const bioTag = member.bio ? (isEn ? ' · Bio added' : ' · มีประวัติแล้ว') : '';
@@ -252,9 +317,17 @@
         details.append(name, role);
         const actions = document.createElement('div'); actions.className = 'committee-admin-actions';
         const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'admin-text-button'; edit.textContent = isEn ? 'Edit' : 'แก้ไข'; edit.setAttribute('aria-label', `${isEn ? 'Edit' : 'แก้ไข'} ${member.name || 'member'}`); edit.addEventListener('click', () => editMember(member));
-        const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'admin-text-button danger'; remove.textContent = isEn ? 'Delete' : 'ลบ'; remove.setAttribute('aria-label', `${isEn ? 'Delete' : 'ลบ'} ${member.name || 'member'}`); remove.addEventListener('click', () => {
+        const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'admin-text-button danger'; remove.textContent = isEn ? 'Delete' : 'ลบ'; remove.setAttribute('aria-label', `${isEn ? 'Delete' : 'ลบ'} ${member.name || 'member'}`); remove.addEventListener('click', async () => {
           if (!confirm(isEn ? `Remove ${member.name || 'this member'}?` : `ลบ ${member.name || 'รายชื่อนี้'} ออกจากรายชื่อหรือไม่?`)) return;
-          members = members.filter(entry => entry.id !== member.id); save(isEn ? 'Deleted' : 'ลบ', member.name);
+          remove.disabled = true;
+          try {
+            if (isLiveApi() && getAdminToken()) {
+              await window.councilApi({ action: 'deleteCommittee', token: getAdminToken(), id: member.id });
+            }
+          } catch { /* Continue local removal if backend not updated yet */ }
+          members = members.filter(entry => entry.id !== member.id);
+          photoCache.delete(member.id);
+          syncLocal(isEn ? 'Deleted' : 'ลบ', member.name);
         });
         actions.append(edit, remove); row.append(portrait, details, actions); return row;
       }));
@@ -267,35 +340,65 @@
       if (file.size > 15 * 1024 * 1024) { $('committeeMessage').textContent = isEn ? 'Image is too large (max 15 MB)' : 'รูปมีขนาดใหญ่เกินไป (สูงสุด 15 MB)'; event.currentTarget.value = ''; return; }
       try {
         const data = await compressPhoto(file);
+        removePhotoFlag = false;
         $('committeePhotoData').value = data; showPreview(data); $('committeeMessage').textContent = isEn ? 'Portrait ready' : 'เตรียมรูปพร้อมแล้ว';
       } catch { $('committeeMessage').textContent = isEn ? 'Unable to open this image file' : 'เปิดไฟล์รูปนี้ไม่ได้ กรุณาเลือกไฟล์อื่น'; }
     });
-    $('removeCommitteePhoto').addEventListener('click', () => { $('committeePhotoData').value = ''; $('committeePhoto').value = ''; showPreview(''); });
+    $('removeCommitteePhoto').addEventListener('click', () => { removePhotoFlag = true; $('committeePhotoData').value = ''; $('committeePhoto').value = ''; showPreview(''); });
     $('cancelCommitteeEdit').addEventListener('click', resetForm);
     $('addCommitteeButton').addEventListener('click', () => { resetForm(); $('committeeName').focus(); });
-    form.addEventListener('submit', event => {
+    form.addEventListener('submit', async event => {
       event.preventDefault();
       const button = $('saveCommitteeButton'); button.disabled = true;
+      $('committeeMessage').textContent = 'กำลังบันทึก…';
       try {
         const id = $('committeeId').value || (crypto.randomUUID?.() || `member-${Date.now()}`);
         const current = members.find(member => member.id === id);
+        const photoData = $('committeePhotoData').value || '';
         const member = {
           id, group: $('committeeGroup').value, name: $('committeeName').value.trim(),
           position: $('committeePosition').value.trim(), schoolClass: $('committeeClass').value.trim(),
           motto: ($('committeeMotto')?.value || '').trim(),
           bio: ($('committeeBio')?.value || '').trim(),
           contact: ($('committeeContact')?.value || '').trim(),
-          photo: $('committeePhotoData').value || ''
+          photo: removePhotoFlag ? '' : photoData,
+          hasPhoto: removePhotoFlag ? false : Boolean(photoData || current?.hasPhoto)
         };
+        let remoteSaved = false;
+        if (isLiveApi() && getAdminToken()) {
+          try {
+            const res = await window.councilApi({
+              action: 'saveCommittee', token: getAdminToken(),
+              id: member.id, group: member.group, name: member.name, position: member.position,
+              schoolClass: member.schoolClass, motto: member.motto, bio: member.bio, contact: member.contact,
+              photoData: removePhotoFlag ? '' : (photoData.startsWith('data:image/') ? photoData : ''),
+              removePhoto: removePhotoFlag
+            });
+            if (res?.ok && res.member) {
+              member.id = res.member.id;
+              member.hasPhoto = Boolean(res.member.hasPhoto);
+              if (member.photo) photoCache.set(member.id, member.photo);
+              remoteSaved = true;
+            }
+          } catch (remoteErr) {
+            if (!/ไม่รู้จักคำสั่งนี้/.test(remoteErr?.message || '')) throw remoteErr;
+          }
+        }
         if (current) members = members.map(entry => entry.id === id ? member : entry);
         else members.push(member);
-        save(current ? (isEn ? 'Updated' : 'แก้ไข') : (isEn ? 'Added' : 'เพิ่ม'), member.name); resetForm(); $('committeeMessage').textContent = isEn ? 'Saved' : 'บันทึกข้อมูลเรียบร้อยแล้ว';
+        syncLocal(current ? (isEn ? 'Updated' : 'แก้ไข') : (isEn ? 'Added' : 'เพิ่ม'), member.name);
+        resetForm();
+        $('committeeMessage').textContent = remoteSaved
+          ? 'บันทึกข้อมูลลงระบบแล้ว ทุกคนเห็นตรงกันทันที'
+          : (isLiveApi() ? 'บันทึกในเครื่องแล้ว (อัปเดต Code.gs เพื่อซิงก์ทุกเครื่อง)' : 'บันทึกข้อมูลในเว็บทดลองแล้ว');
       } catch (error) {
-        $('committeeMessage').textContent = error?.name === 'QuotaExceededError' ? (isEn ? 'Browser storage is full; try a smaller photo' : 'พื้นที่เก็บข้อมูลในเบราว์เซอร์เต็ม ลองใช้รูปที่เล็กลง') : (isEn ? 'Failed to save' : 'บันทึกไม่สำเร็จ');
+        $('committeeMessage').textContent = error?.message || (isEn ? 'Failed to save' : 'บันทึกไม่สำเร็จ');
       } finally { button.disabled = false; }
     });
 
-    ensureMembers().then(data => { members = data; renderAdmin(); }).catch(() => { list.innerHTML = `<div class="admin-empty">${isEn ? 'Failed to load initial roster' : 'โหลดรายชื่อเริ่มต้นไม่สำเร็จ'}</div>`; });
+    const refresh = () => ensureMembers(true).then(data => { members = data; renderAdmin(); }).catch(() => { list.innerHTML = `<div class="admin-empty">${isEn ? 'Failed to load initial roster' : 'โหลดรายชื่อเริ่มต้นไม่สำเร็จ'}</div>`; });
+    refresh();
+    document.getElementById('refreshButton')?.addEventListener('click', refresh);
   }
 
   function initTeam() {
@@ -307,7 +410,12 @@
       if (hasDirectory) renderTeam(actualMembers);
       else renderCounts(actualMembers);
     };
-    ensureMembers().then(sync).catch(() => sync([]));
+    const cached = readMembers();
+    if (cached) sync(cached);
+    ensureMembers(false).then(data => {
+      sync(data);
+      document.dispatchEvent(new CustomEvent('committee:updated', { detail: data }));
+    }).catch(() => { if (!cached) sync([]); });
     addEventListener('storage', event => { if (event.key === STORAGE_KEY) sync(readMembers() || []); });
     document.addEventListener('committee:updated', event => sync(event.detail || []));
   }

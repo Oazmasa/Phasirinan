@@ -5,7 +5,7 @@ window.COUNCIL_API_URL = 'https://script.google.com/macros/s/AKfycbwUaXWdpqiV7yI
 // Fallback: hidden iframe postMessage bridge if direct fetch is ever blocked by a strict network.
 (() => {
   let nextId = 0;
-  const timeoutMs = 25000;
+  const timeoutMs = 35000;
   let browserClientId = '';
   try {
     browserClientId = localStorage.getItem('council-login-client-id') || '';

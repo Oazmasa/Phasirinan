@@ -14,11 +14,15 @@
     'ทุกเสียงของนักเรียนมีความหมาย',
     'โปร่งใส · ตรวจสอบได้ · เพื่อทุกคนในโรงเรียน'
   ];
+  const isLiveApi = () => Boolean(window.COUNCIL_API_URL && typeof window.councilApi === 'function' && window.COUNCIL_ENVIRONMENT !== 'staging');
+  const getAdminToken = () => sessionStorage.getItem('councilAdminToken') || '';
   const read = key => {
     try { const data = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(data) ? data : []; }
     catch { return []; }
   };
-  const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+  const write = (key, value) => {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Ignore quota limits */ }
+  };
   const formatDate = value => {
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? 'ไม่ระบุวันเวลา' : new Intl.DateTimeFormat('th-TH', { dateStyle: 'long', timeStyle: 'short' }).format(date);
@@ -43,12 +47,12 @@
   };
   window.CouncilStagingAudit = recordAudit;
 
-  function renderPublicEvents() {
+  function drawPublicEvents(sourceEvents) {
     const grid = document.getElementById('publicEvents');
     if (!grid) return;
     const empty = document.getElementById('publicEventsEmpty');
     const now = Date.now();
-    const published = read(KEYS.events).filter(event => event.status === 'เผยแพร่');
+    const published = (Array.isArray(sourceEvents) ? sourceEvents : []).filter(event => event.status === 'เผยแพร่');
     const upcoming = published
       .filter(event => {
         const ts = new Date(event.startAt).getTime();
@@ -62,7 +66,7 @@
       })
       .sort((a, b) => (new Date(b.startAt).getTime() || 0) - (new Date(a.startAt).getTime() || 0));
     const events = [...upcoming, ...past];
-    empty.hidden = events.length > 0;
+    if (empty) empty.hidden = events.length > 0;
     grid.replaceChildren(...events.map(event => {
       const ts = new Date(event.startAt).getTime();
       const isPast = !Number.isNaN(ts) && ts < now - 86400000;
@@ -82,6 +86,20 @@
       if (event.detail) { const detail = document.createElement('p'); detail.className = 'public-event-detail'; detail.textContent = event.detail; card.append(detail); }
       return card;
     }));
+  }
+
+  function renderPublicEvents() {
+    const grid = document.getElementById('publicEvents');
+    if (!grid) return;
+    drawPublicEvents(read(KEYS.events));
+    if (isLiveApi()) {
+      window.councilApi({ action: 'publicEvents' }).then(res => {
+        if (res?.ok && Array.isArray(res.events)) {
+          write(KEYS.events, res.events);
+          drawPublicEvents(res.events);
+        }
+      }).catch(() => {});
+    }
   }
 
   function renderAudit() {
@@ -126,7 +144,7 @@
     function persist(action, title) {
       write(KEYS.events, events);
       recordAudit(isEn ? 'Event' : 'กำหนดการ', action, title);
-      renderEventsAdmin(); renderPublicEvents();
+      renderEventsAdmin(); drawPublicEvents(events);
       window.dispatchEvent(new Event('storage'));
     }
     function editEvent(event) {
@@ -143,21 +161,38 @@
       const sorted = [...events].sort((a, b) => new Date(a.startAt) - new Date(b.startAt));
       list.replaceChildren(...sorted.map(event => {
         const row = document.createElement('article'); row.className = 'staging-event-row';
-        const meta = document.createElement('span'); meta.className = 'staging-event-meta'; meta.textContent = `${typeLabels[event.type] || event.type || 'Event'} · ${statusLabels[event.status] || event.status || 'Draft'}`;
+        const meta = document.createElement('span'); meta.className = 'staging-event-meta'; meta.textContent = `${typeLabels[event.type] || event.type || 'กิจกรรม'} · ${statusLabels[event.status] || event.status || 'ร่าง'}`;
         const title = document.createElement('strong'); title.textContent = event.title;
         const date = document.createElement('time'); date.dateTime = event.startAt; date.textContent = formatDate(event.startAt);
         const venue = document.createElement('span'); venue.className = 'staging-event-venue'; venue.textContent = event.location || (isEn ? 'Location TBA' : 'ยังไม่ระบุสถานที่');
         const actions = document.createElement('div'); actions.className = 'staging-event-actions';
         const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'admin-text-button'; edit.textContent = isEn ? 'Edit' : 'แก้ไข'; edit.addEventListener('click', () => editEvent(event));
-        const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'admin-text-button danger'; remove.textContent = isEn ? 'Delete' : 'ลบ'; remove.addEventListener('click', () => {
+        const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'admin-text-button danger'; remove.textContent = isEn ? 'Delete' : 'ลบ'; remove.addEventListener('click', async () => {
           if (!confirm(isEn ? `Delete event "${event.title}"?` : `ลบกำหนดการ “${event.title}” หรือไม่?`)) return;
+          remove.disabled = true;
+          try {
+            if (isLiveApi() && getAdminToken()) {
+              await window.councilApi({ action: 'deleteEvent', token: getAdminToken(), id: event.id });
+            }
+          } catch { /* Fall back to local delete if backend not updated yet */ }
           events = events.filter(item => item.id !== event.id); persist(isEn ? 'Deleted' : 'ลบ', event.title);
         });
         actions.append(edit, remove); row.append(meta, title, date, venue, actions); return row;
       }));
     }
-    form.addEventListener('submit', event => {
+    const loadRemote = () => {
+      if (!isLiveApi() || !getAdminToken()) return;
+      window.councilApi({ action: 'listEvents', token: getAdminToken() }).then(res => {
+        if (res?.ok && Array.isArray(res.events)) {
+          events = res.events;
+          write(KEYS.events, events);
+          renderEventsAdmin();
+        }
+      }).catch(() => {});
+    };
+    form.addEventListener('submit', async event => {
       event.preventDefault(); const button = $('saveEventButton'); button.disabled = true;
+      $('eventMessage').textContent = 'กำลังบันทึก…';
       const id = $('eventId').value || (crypto.randomUUID?.() || `event-${Date.now()}`);
       const current = events.some(item => item.id === id);
       const entry = {
@@ -166,14 +201,29 @@
         detail: $('eventDetail').value.trim(), status: $('eventStatus').value
       };
       try {
+        let remoteSaved = false;
+        if (isLiveApi() && getAdminToken()) {
+          try {
+            const res = await window.councilApi({ action: 'saveEvent', token: getAdminToken(), ...entry });
+            if (res?.ok && res.event) { entry.id = res.event.id; remoteSaved = true; }
+          } catch (remoteErr) {
+            if (!/ไม่รู้จักคำสั่งนี้/.test(remoteErr?.message || '')) throw remoteErr;
+          }
+        }
         events = current ? events.map(item => item.id === id ? entry : item) : [...events, entry];
-        persist(current ? (isEn ? 'Updated' : 'แก้ไข') : (isEn ? 'Added' : 'เพิ่ม'), entry.title); resetForm(); $('eventMessage').textContent = isEn ? 'Event saved' : 'บันทึกกำหนดการเรียบร้อยแล้ว';
-      } catch {
-        $('eventMessage').textContent = isEn ? 'Failed to save; browser storage may be full' : 'บันทึกไม่สำเร็จ พื้นที่เก็บข้อมูลในเบราว์เซอร์อาจเต็ม';
+        persist(current ? (isEn ? 'Updated' : 'แก้ไข') : (isEn ? 'Added' : 'เพิ่ม'), entry.title);
+        resetForm();
+        $('eventMessage').textContent = remoteSaved
+          ? 'บันทึกกำหนดการลงระบบแล้ว ทุกคนเห็นตรงกันทันที'
+          : (isLiveApi() ? 'บันทึกในเครื่องแล้ว (อัปเดต Code.gs เพื่อซิงก์ทุกเครื่อง)' : 'บันทึกกำหนดการในเว็บทดลองแล้ว');
+      } catch (error) {
+        $('eventMessage').textContent = error?.message || 'บันทึกไม่สำเร็จ กรุณาลองใหม่';
       } finally { button.disabled = false; }
     });
     $('cancelEventEdit').addEventListener('click', resetForm);
     renderEventsAdmin();
+    loadRemote();
+    document.getElementById('refreshButton')?.addEventListener('click', loadRemote);
   }
 
   function initBackup() {
@@ -190,7 +240,7 @@
         };
         const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
         const url = URL.createObjectURL(blob); const anchor = document.createElement('a');
-        anchor.href = url; anchor.download = `council-staging-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        anchor.href = url; anchor.download = `council-backup-${new Date().toISOString().slice(0, 10)}.json`;
         anchor.click(); URL.revokeObjectURL(url); message.textContent = isEn ? 'Backup downloaded' : 'ดาวน์โหลดไฟล์สำรองแล้ว';
       } catch { message.textContent = isEn ? 'Could not create backup file' : 'สร้างไฟล์สำรองไม่สำเร็จ'; }
     });
@@ -202,13 +252,13 @@
         if (backup?.format !== 'council-staging-backup' || ![1, 2].includes(backup?.version) || !Array.isArray(backup?.data?.members) || !Array.isArray(backup?.data?.events) || !Array.isArray(backup?.data?.announcements) || !Array.isArray(backup?.data?.policies) || !Array.isArray(backup?.data?.audit) || (backup.version === 2 && !Array.isArray(backup?.data?.records))) {
           throw new Error(isEn ? 'Invalid backup JSON format' : 'ไฟล์สำรองไม่ตรงรูปแบบ');
         }
-        if (!confirm(isEn ? 'Restore data from this file? Current staging data will be replaced.' : 'กู้คืนข้อมูลจากไฟล์นี้หรือไม่? ข้อมูลทดสอบปัจจุบันจะถูกแทนที่')) return;
+        if (!confirm(isEn ? 'Restore data from this file? Current cached data will be replaced.' : 'กู้คืนข้อมูลจากไฟล์นี้หรือไม่? ข้อมูลเดิมในเครื่องจะถูกแทนที่')) return;
         write(KEYS.members, backup.data.members); write(KEYS.events, backup.data.events);
         if (backup.version >= 2) write(KEYS.records, backup.data.records);
         write(KEYS.announcements, backup.data.announcements); write(KEYS.policies, backup.data.policies); write(KEYS.audit, backup.data.audit);
         recordAudit(isEn ? 'Backup' : 'ข้อมูล', isEn ? 'Restored' : 'กู้คืน', `${isEn ? 'Restored from' : 'กู้คืนจากไฟล์'} ${file.name}`);
-        renderEventsAdmin(); renderPublicEvents(); renderAudit();
-        message.textContent = isEn ? 'Data restored. Refresh the page to reload the roster.' : 'กู้คืนข้อมูลเรียบร้อยแล้ว กรุณารีเฟรชหน้าเพื่อโหลดรายชื่อคณะกรรมการ';
+        renderPublicEvents(); renderAudit();
+        message.textContent = isEn ? 'Data restored. Refresh the page to reload the roster.' : 'กู้คืนข้อมูลแล้ว กรุณารีเฟรชหน้าเพื่อโหลดรายชื่อคณะกรรมการ';
       } catch (error) { message.textContent = error.message || (isEn ? 'Restore failed' : 'กู้คืนไฟล์ไม่สำเร็จ'); }
       finally { input.value = ''; }
     });
@@ -219,10 +269,10 @@
     renderAudit();
   }
 
-  function renderPublicTextMarquee() {
+  function drawPublicTextMarquee(sourceLines) {
     const track = document.getElementById('publicTextMarquee');
     if (!track) return;
-    const saved = read(KEYS.marquee).map(v => String(v || '').trim()).filter(Boolean);
+    const saved = (Array.isArray(sourceLines) ? sourceLines : []).map(v => String(v || '').trim()).filter(Boolean);
     let lines = saved.length ? saved : DEFAULT_MARQUEE;
     while (lines.length < 6) lines = [...lines, ...lines];
     const buildGroup = (hidden) => {
@@ -243,6 +293,20 @@
     track.replaceChildren(buildGroup(false), buildGroup(true));
   }
 
+  function renderPublicTextMarquee() {
+    const track = document.getElementById('publicTextMarquee');
+    if (!track) return;
+    drawPublicTextMarquee(read(KEYS.marquee));
+    if (isLiveApi()) {
+      window.councilApi({ action: 'publicMarquee' }).then(res => {
+        if (res?.ok && Array.isArray(res.lines) && res.lines.length) {
+          write(KEYS.marquee, res.lines);
+          drawPublicTextMarquee(res.lines);
+        }
+      }).catch(() => {});
+    }
+  }
+
   function initMarqueeAdmin() {
     const form = document.getElementById('marqueeForm');
     if (!form) return;
@@ -254,16 +318,34 @@
       textarea.value = (saved.length ? saved : DEFAULT_MARQUEE).join('\n');
     };
     load();
-    form.addEventListener('submit', event => {
+    if (isLiveApi()) {
+      window.councilApi({ action: 'publicMarquee' }).then(res => {
+        if (res?.ok && Array.isArray(res.lines) && res.lines.length) {
+          write(KEYS.marquee, res.lines);
+          load();
+        }
+      }).catch(() => {});
+    }
+    form.addEventListener('submit', async event => {
       event.preventDefault();
       const lines = textarea.value.split('\n').map(v => v.trim()).filter(Boolean).slice(0, 12);
       if (!lines.length) { message.textContent = 'กรุณาใส่ข้อความอย่างน้อย 1 บรรทัด'; return; }
+      let remoteSaved = false;
+      if (isLiveApi() && getAdminToken()) {
+        try {
+          const res = await window.councilApi({ action: 'saveMarquee', token: getAdminToken(), lines });
+          if (res?.ok) remoteSaved = true;
+        } catch { /* Keep local save */ }
+      }
       write(KEYS.marquee, lines);
       recordAudit('แถบข้อความวิ่ง', 'แก้ไข', lines[0]);
-      message.textContent = 'บันทึกข้อความวิ่งหน้าแรกแล้ว';
+      message.textContent = remoteSaved ? 'บันทึกข้อความวิ่งลงระบบแล้ว' : 'บันทึกข้อความวิ่งหน้าแรกแล้ว';
       window.dispatchEvent(new Event('storage'));
     });
-    resetBtn?.addEventListener('click', () => {
+    resetBtn?.addEventListener('click', async () => {
+      if (isLiveApi() && getAdminToken()) {
+        try { await window.councilApi({ action: 'saveMarquee', token: getAdminToken(), lines: [] }); } catch {}
+      }
       localStorage.removeItem(KEYS.marquee);
       load();
       recordAudit('แถบข้อความวิ่ง', 'คืนค่าเริ่มต้น', 'รีเซ็ตข้อความวิ่ง');
@@ -271,10 +353,11 @@
     });
   }
 
-  function renderPublicCommitteeMarquee() {
+  function renderPublicCommitteeMarquee(overrideMembers) {
     const track = document.getElementById('publicCommitteeMarquee');
     if (!track) return;
-    const raw = read(KEYS.members).filter(m => {
+    const source = Array.isArray(overrideMembers) ? overrideMembers : read(KEYS.members);
+    const raw = source.filter(m => {
       const n = String(m?.name || '').trim();
       return n.length > 1 && !/^(ชื่อ\s*[-–]?\s*นามสกุล|กรอกชื่อ|ตัวอย่าง|ผู้สมัคร|ไม่ระบุ)$/i.test(n);
     });
@@ -307,6 +390,17 @@
           avatar.append(img);
         } else {
           avatar.textContent = member.placeholder ? String(idx + 1).padStart(2, '0') : (member.name || 'ส').trim().slice(0, 1);
+          if (member.hasPhoto && member.id && isLiveApi()) {
+            window.councilApi({ action: 'publicCommitteePhoto', id: member.id }).then(res => {
+              if (res?.ok && res.dataUrl) {
+                const img = document.createElement('img');
+                img.src = res.dataUrl;
+                img.alt = `รูปของ ${member.name}`;
+                img.loading = 'lazy';
+                avatar.replaceChildren(img);
+              }
+            }).catch(() => {});
+          }
         }
         const name = document.createElement('strong');
         name.textContent = member.name || 'คณะกรรมการสภา';
@@ -337,7 +431,7 @@
     if (!event.key || event.key === KEYS.marquee) renderPublicTextMarquee();
     if (!event.key || event.key === KEYS.members) renderPublicCommitteeMarquee();
   });
-  document.addEventListener('committee:updated', renderPublicCommitteeMarquee);
+  document.addEventListener('committee:updated', event => renderPublicCommitteeMarquee(event.detail));
   addEventListener('focus', refreshEventsOnFocus);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshEventsOnFocus(); });
 })();

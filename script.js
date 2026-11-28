@@ -112,7 +112,8 @@ async function loadPublicAnnouncements() {
       article.append(meta, heading, content);
       const safeImageUrl = parsePublicHttpUrl(post.imageUrl);
       const inlineImageData = /^data:image\/(jpeg|jpg|png|webp|gif|avif);base64,/i.test(String(post.imageDataUrl || post.imageUrl || '')) ? (post.imageDataUrl || post.imageUrl) : '';
-      if (safeImageUrl || inlineImageData) {
+      const hasDeferredImage = Boolean(post.hasImage && (post.imageId || post.id));
+      if (safeImageUrl || inlineImageData || hasDeferredImage) {
         const image = document.createElement('img');
         image.className = 'announcement-image';
         image.alt = 'รูปภาพประกาศ';
@@ -150,6 +151,10 @@ async function loadPublicAnnouncements() {
 
         if (inlineImageData) {
           image.src = inlineImageData;
+        } else if (hasDeferredImage) {
+          apiFetch(COUNCIL_API_URL, { action: 'publicAnnouncementImage', id: post.imageId || post.id })
+            .then(imageResult => { if (imageResult.dataUrl) image.src = imageResult.dataUrl; else image.remove(); })
+            .catch(() => image.remove());
         } else {
           const imageId = safeImageUrl.searchParams.get('id');
           if (imageId) {
