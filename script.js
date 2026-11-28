@@ -234,6 +234,26 @@ menuToggle?.addEventListener('keydown', (event) => {
   }
 });
 
+// Anonymous visitor analytics ping (no login required, throttled to protect quota)
+(() => {
+  if (!COUNCIL_API_URL || typeof window.councilApi !== 'function') return;
+  try {
+    const idKey = 'council-anon-visitor-id';
+    let visitorId = localStorage.getItem(idKey) || '';
+    if (!/^[A-Za-z0-9_-]{8,80}$/.test(visitorId)) {
+      visitorId = crypto.randomUUID ? crypto.randomUUID() : `v-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      localStorage.setItem(idKey, visitorId);
+    }
+    const page = (window.location.pathname.split('/').pop() || 'index.html').slice(0, 60);
+    const pingKey = `council-visit-ping-${page}`;
+    const lastPing = Number(sessionStorage.getItem(pingKey) || '0');
+    const throttleMs = window.COUNCIL_ENVIRONMENT === 'staging' ? 15000 : 180000;
+    if (Date.now() - lastPing < throttleMs) return;
+    sessionStorage.setItem(pingKey, String(Date.now()));
+    window.councilApi({ action: 'trackVisit', visitorId, page }).catch(() => {});
+  } catch { /* Silent when storage is restricted */ }
+})();
+
 // Reveal animations on scroll
 const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (!prefersReducedMotion && 'IntersectionObserver' in window) {

@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#08060c">
-  <title>ศูนย์จัดการ | ภาศิวินัน</title>
+  <title>ศูนย์จัดการ (Admin) | ภาศิวินัน</title>
   <link rel="icon" type="image/jpeg" href="assets/logo.jpg?v=2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=cinzel-intro-20261127">
+  <link rel="stylesheet" href="style.css?v=analytics-20261128">
 </head>
 <body class="admin-page admin-violet">
   <canvas class="admin-stars" id="adminStars" aria-hidden="true"></canvas>
@@ -33,7 +33,7 @@
         <a href="team.html">คณะกรรมการ</a>
         <a href="voice.html">ส่งความคิดเห็น</a>
       </nav>
-      <span class="admin-secure-label"><i></i> ศูนย์จัดการ</span>
+      <span class="admin-secure-label"><i></i> ศูนย์จัดการ (Admin)</span>
     </header>
 
     <main>
@@ -81,6 +81,40 @@
               <article class="metric-card"><span>กำลังดำเนินการ</span><strong id="activeCount">0</strong><small>รายการที่ทีมกำลังติดตาม</small></article>
               <article class="metric-card"><span>ประกาศที่เผยแพร่</span><strong id="publishedCount">0</strong><small>ข่าวสารบนหน้าเว็บไซต์</small></article>
             </div>
+
+            <section class="visitor-analytics-panel" aria-labelledby="visitorAnalyticsHeading">
+              <div class="visitor-analytics-head">
+                <div>
+                  <span class="admin-eyebrow">สถิติการใช้งานแบบไม่ต้องล็อกอิน</span>
+                  <h3 id="visitorAnalyticsHeading">ผู้เข้าชมเว็บไซต์และกราฟย้อนหลัง 7 วัน</h3>
+                </div>
+                <span class="visitor-live-pill"><i class="online-dot"></i> อัปเดตอัตโนมัติ</span>
+              </div>
+              <div class="visitor-stats-row">
+                <article class="visitor-stat-box is-live">
+                  <span>กำลังเข้าชมตอนนี้</span>
+                  <strong id="onlineVisitorsCount">0</strong>
+                  <small>ใช้งานใน 5 นาทีล่าสุด</small>
+                </article>
+                <article class="visitor-stat-box">
+                  <span>ผู้เข้าชมวันนี้</span>
+                  <strong id="todayVisitorsCount">0</strong>
+                  <small id="todayVisitsSub">เปิดดู 0 ครั้งวันนี้</small>
+                </article>
+                <article class="visitor-stat-box">
+                  <span>ยอดเข้าชมสะสม</span>
+                  <strong id="totalVisitsCount">0</strong>
+                  <small id="visitorBackendHint">นับแบบไม่ระบุตัวตน</small>
+                </article>
+              </div>
+              <div class="visitor-chart-box">
+                <div class="visitor-chart-legend">
+                  <span>จำนวนการเปิดเข้าชมรายวัน (7 วันล่าสุด)</span>
+                  <span class="visitor-chart-unit">หน่วย: ครั้ง</span>
+                </div>
+                <div id="visitorChart" class="visitor-chart-canvas" role="img" aria-label="กราฟจำนวนผู้เข้าชมเว็บไซต์ย้อนหลัง 7 วัน"></div>
+              </div>
+            </section>
             <div class="admin-section-head"><div><h3>รายการล่าสุด</h3><p>ข้อเสนอแนะและปัญหาที่ส่งเข้ามา</p></div><button class="admin-text-button" data-open-view="complaints">ดูทั้งหมด <span>→</span></button></div>
             <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>วันที่</th><th>หัวข้อ</th><th>หมวดหมู่</th><th>ผู้ส่ง</th><th>สถานะ</th></tr></thead><tbody id="recentRecordsBody"></tbody></table><div class="admin-empty" id="recentEmpty">ยังไม่มีรายการใหม่</div></div>
           </section>
@@ -215,7 +249,7 @@
     <img id="postImageLightboxImage" alt="รูปประกาศขนาดเต็ม">
   </dialog>
 
-  <script src="config.js?v=direct-fetch-20261128"></script>
+  <script src="config.js?v=analytics-20261128"></script>
   <script>
     const API_URL = window.COUNCIL_API_URL || '';
     const $ = (id) => document.getElementById(id);
@@ -237,6 +271,8 @@
     let records = [];
     let announcements = [];
     let policies = [];
+    let visitStats = null;
+    let visitStatsError = '';
     let policyBackendError = '';
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -289,16 +325,119 @@
     async function loadAll() {
       setAdminFeedback('กำลังโหลดข้อมูล…', 'info');
       try {
-        const [complaintResult, postResult, policyResult] = await Promise.all([
+        const [complaintResult, postResult, policyResult, visitResult] = await Promise.all([
           api({ action: 'list', token }),
           api({ action: 'listAnnouncements', token }),
-          api({ action: 'listPolicies', token }).catch(error => ({ error }))
+          api({ action: 'listPolicies', token }).catch(error => ({ error })),
+          api({ action: 'visitStats', token }).catch(error => ({ error }))
         ]);
         records = complaintResult.records || []; announcements = postResult.announcements || [];
         policies = policyResult.policies || []; policyBackendError = policyResult.error ? policyResult.error.message : '';
-        setAdminFeedback('', 'info'); renderRecords(); renderAnnouncements(); renderPolicies();
+        visitStats = visitResult.stats || null; visitStatsError = visitResult.error ? visitResult.error.message : '';
+        setAdminFeedback('', 'info'); renderRecords(); renderAnnouncements(); renderPolicies(); renderVisitorAnalytics();
       } catch (error) { setAdminFeedback(error.message, 'error'); if (/เซสชันหมดอายุ|เข้าสู่ระบบ/.test(error.message)) logout(); }
     }
+
+    function renderVisitorAnalytics() {
+      const onlineEl = $('onlineVisitorsCount');
+      const todayEl = $('todayVisitorsCount');
+      const todaySubEl = $('todayVisitsSub');
+      const totalEl = $('totalVisitsCount');
+      const hintEl = $('visitorBackendHint');
+      const chartEl = $('visitorChart');
+      if (!onlineEl || !chartEl) return;
+
+      if (!visitStats) {
+        onlineEl.textContent = '—';
+        todayEl.textContent = '—';
+        totalEl.textContent = '—';
+        if (todaySubEl) todaySubEl.textContent = 'ยังไม่ได้เชื่อมต่อสถิติ';
+        if (hintEl) hintEl.textContent = visitStatsError ? 'อัปเดต Code.gs เพื่อเปิดนับยอดจริง' : 'กำลังรอข้อมูล';
+        chartEl.innerHTML = '<div class="admin-empty">ยังไม่มีข้อมูลสถิติผู้เข้าชม</div>';
+        return;
+      }
+
+      onlineEl.textContent = String(visitStats.activeNow ?? 0);
+      todayEl.textContent = String(visitStats.todayUnique ?? 0);
+      if (todaySubEl) todaySubEl.textContent = `เปิดดู ${visitStats.todayVisits ?? 0} ครั้งวันนี้`;
+      totalEl.textContent = String(visitStats.totalVisits ?? 0);
+      if (hintEl) hintEl.textContent = 'นับแบบไม่ระบุตัวตน (ไม่ต้องล็อกอิน)';
+
+      const daily = Array.isArray(visitStats.daily) ? visitStats.daily : [];
+      if (!daily.length) {
+        chartEl.innerHTML = '<div class="admin-empty">ยังไม่มีข้อมูลรายวัน</div>';
+        return;
+      }
+
+      const w = 640;
+      const h = 190;
+      const padL = 24;
+      const padR = 24;
+      const padT = 28;
+      const padB = 34;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const maxVal = Math.max(4, ...daily.map(d => Number(d.visits || 0)));
+      const stepX = daily.length > 1 ? plotW / (daily.length - 1) : 0;
+
+      const formatShortThai = (iso) => {
+        const dt = new Date(`${iso}T00:00:00`);
+        if (Number.isNaN(dt.getTime())) return iso.slice(5);
+        return new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short' }).format(dt);
+      };
+
+      const pts = daily.map((d, idx) => {
+        const val = Number(d.visits || 0);
+        const x = padL + idx * stepX;
+        const y = padT + plotH - (val / maxVal) * plotH;
+        return { x, y, val, unique: Number(d.unique || 0), label: formatShortThai(d.date) };
+      });
+
+      const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+      const areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+
+      const gridLines = [0, 0.5, 1].map(r => {
+        const gy = (padT + plotH * r).toFixed(1);
+        return `<line x1="${padL}" y1="${gy}" x2="${w - padR}" y2="${gy}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4 4"/>`;
+      }).join('');
+
+      const barsAndDots = pts.map(p => {
+        const barH = Math.max(2, padT + plotH - p.y);
+        return `
+          <rect x="${(p.x - 14).toFixed(1)}" y="${p.y.toFixed(1)}" width="28" height="${barH.toFixed(1)}" rx="6" fill="url(#visitBarGrad)" opacity="0.42"/>
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.8" fill="#ffffff" stroke="#b983ff" stroke-width="2.5">
+            <title>${p.label}: เปิดดู ${p.val} ครั้ง (${p.unique} เครื่อง)</title>
+          </circle>
+          <text x="${p.x.toFixed(1)}" y="${(p.y - 10).toFixed(1)}" text-anchor="middle" fill="#f3ebff" font-size="11.5" font-weight="600">${p.val}</text>
+          <text x="${p.x.toFixed(1)}" y="${(h - 10).toFixed(1)}" text-anchor="middle" fill="#a89ebd" font-size="11">${p.label}</text>
+        `;
+      }).join('');
+
+      chartEl.innerHTML = `
+        <svg class="visitor-chart-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="visitAreaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#c084fc" stop-opacity="0.38"/>
+              <stop offset="100%" stop-color="#c084fc" stop-opacity="0.01"/>
+            </linearGradient>
+            <linearGradient id="visitBarGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#e9d5ff" stop-opacity="0.7"/>
+              <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.06"/>
+            </linearGradient>
+          </defs>
+          ${gridLines}
+          <path d="${areaPath}" fill="url(#visitAreaGrad)"/>
+          <path d="${linePath}" fill="none" stroke="#d8b4fe" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          ${barsAndDots}
+        </svg>
+      `;
+    }
+
+    window.addEventListener('storage', event => {
+      if (token && (!event.key || event.key === 'council-staging-visits-v1')) {
+        api({ action: 'visitStats', token }).then(res => { visitStats = res.stats || null; renderVisitorAnalytics(); }).catch(() => {});
+      }
+    });
     function statusSelect(record) {
       const select = document.createElement('select'); select.className = 'admin-select status-control';
       select.setAttribute('aria-label', 'สถานะข้อเสนอ: ' + (record.title || 'ไม่มีหัวข้อ'));

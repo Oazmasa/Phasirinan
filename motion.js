@@ -329,11 +329,10 @@
   }
 
   // =========================================================================
-  // Signature Button Effects: Magnetic Pull + Cursor Spotlight + Click Ripple
+  // Signature Button Effects: Subtle Cursor Spotlight (No Size Expansion)
   // =========================================================================
   const interactiveBtnSelector =
     '.hero-primary-btn, .hero-secondary-btn, .nav-cta-btn, .submit-btn, .button-dark, .button-light, .admin-primary-button, .admin-secondary-button';
-  const magneticSelectors = '.hero-primary-btn, .nav-cta-btn, .button-dark, .button-light, .admin-primary-button';
 
   if (!reduceMotion) {
     const finePointer = window.matchMedia('(pointer: fine)').matches;
@@ -348,32 +347,6 @@
       const relY = event.clientY - rect.top;
       btn.style.setProperty('--mx', `${relX.toFixed(1)}px`);
       btn.style.setProperty('--my', `${relY.toFixed(1)}px`);
-      if (btn.matches(magneticSelectors) && !btn.disabled) {
-        const dx = ((relX - rect.width / 2) / (rect.width / 2)) * 4;
-        const dy = ((relY - rect.height / 2) / (rect.height / 2)) * 3;
-        btn.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(1.03)`;
-      }
-    }, { passive: true });
-
-    document.addEventListener('pointerout', (event) => {
-      const btn = event.target.closest?.(magneticSelectors);
-      if (!btn || btn.contains(event.relatedTarget)) return;
-      btn.style.transform = '';
-    }, { passive: true });
-
-    document.addEventListener('pointerdown', (event) => {
-      const btn = event.target.closest?.(interactiveBtnSelector);
-      if (!btn || btn.disabled) return;
-      const rect = btn.getBoundingClientRect();
-      const size = Math.max(rect.width, rect.height);
-      const ripple = document.createElement('span');
-      ripple.className = 'btn-ripple';
-      ripple.style.width = `${size}px`;
-      ripple.style.height = `${size}px`;
-      ripple.style.left = `${event.clientX - rect.left}px`;
-      ripple.style.top = `${event.clientY - rect.top}px`;
-      btn.appendChild(ripple);
-      ripple.addEventListener('animationend', () => ripple.remove(), { once: true });
     }, { passive: true });
   }
 
