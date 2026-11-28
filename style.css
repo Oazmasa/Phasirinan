@@ -2063,8 +2063,42 @@ button:focus-visible {
 .admin-table tbody tr:hover { background: rgba(255,255,255,.03); }
 .complaint-title-cell { min-width: 155px; color: #f4effa !important; font-weight: 500; }
 .complaint-detail-cell { min-width: 190px; max-width: 390px !important; color: #bbb4c4 !important; line-height: 1.6; }
-.admin-select { width: auto; min-height: 38px; padding: 6px 26px 6px 10px; border-radius: 8px; font-size: .78rem; }
-.status-control { min-width: 136px; }
+.admin-select {
+  color-scheme: dark;
+  appearance: none;
+  -webkit-appearance: none;
+  width: auto;
+  min-height: 40px;
+  padding: 7px 34px 7px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 10px;
+  background-color: rgba(255, 255, 255, 0.06);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23f4f6fc' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #f8faff;
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.admin-select:hover {
+  background-color: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.42);
+}
+.admin-select:focus-visible {
+  outline: none;
+  border-color: rgba(216, 180, 254, 0.85);
+  box-shadow: 0 0 0 3px rgba(192, 132, 252, 0.24);
+}
+.admin-select option {
+  background-color: #141022;
+  color: #f8faff;
+  font-weight: 500;
+}
+.status-control { min-width: 148px; font-weight: 600; letter-spacing: 0.01em; }
 .admin-empty { padding: 30px 16px; color: #9c95a6; font-size: .84rem; text-align: center; }
 .admin-view { display: none; }
 .admin-view.active { display: block; animation: admin-rise .35s ease-out both; }
@@ -2160,10 +2194,10 @@ button:focus-visible {
 .nav-item:focus-visible { outline: 2px solid var(--black); outline-offset: 3px; }
 .admin-nav-button:focus-visible, .admin-primary-button:focus-visible, .admin-secondary-button:focus-visible, .admin-text-button:focus-visible { outline: 3px solid rgba(190,132,255,.72); outline-offset: 3px; }
 .admin-nav-button { min-height: 44px; }
-.status-control { min-height: 42px; }
-.status-control.status-new { color: #ffc7ce; border-color: rgba(240,59,76,.32); background: rgba(142,31,48,.18); }
-.status-control.status-progress { color: #ffe0a6; border-color: rgba(232,167,55,.32); background: rgba(126,82,19,.18); }
-.status-control.status-done { color: #baf0c6; border-color: rgba(69,181,88,.32); background: rgba(35,107,52,.18); }
+.status-control { min-height: 40px; }
+.status-control.status-new { color: #ffe0e5; border-color: rgba(251, 113, 133, 0.58); background-color: rgba(244, 63, 94, 0.16); }
+.status-control.status-progress { color: #fef08a; border-color: rgba(250, 204, 21, 0.56); background-color: rgba(234, 179, 8, 0.15); }
+.status-control.status-done { color: #bbf7d0; border-color: rgba(74, 222, 128, 0.56); background-color: rgba(34, 197, 94, 0.15); }
 .admin-message[data-state="success"] { color: #9fe6af; }
 .admin-message[data-state="error"] { color: #ffabb3; }
 .admin-message[data-state="info"] { color: #c7b9d8; }
