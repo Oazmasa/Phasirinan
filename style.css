@@ -5013,3 +5013,351 @@ body.ambient-site {
     max-height: 420px;
   }
 }
+
+/* ==========================================================================
+   3-Tier RBAC Dev Admin Console + Public Maintenance Overlay & Feature Flags
+   ========================================================================== */
+
+.feature-disabled-hidden {
+  display: none !important;
+}
+
+.feature-disabled-banner {
+  padding: 1.5rem 1.25rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  background: rgba(245, 158, 11, 0.1);
+  color: #fde68a;
+  text-align: center;
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+html.site-in-maintenance,
+html.site-in-maintenance body {
+  overflow: hidden !important;
+}
+
+.maintenance-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: radial-gradient(circle at 50% 25%, rgba(22, 26, 44, 0.96), rgba(5, 6, 12, 0.99));
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+.maintenance-card {
+  width: min(540px, 100%);
+  padding: clamp(1.75rem, 4vw, 2.75rem);
+  border-radius: 1.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(155deg, rgba(18, 22, 38, 0.92), rgba(8, 10, 18, 0.96));
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  text-align: center;
+}
+
+.maintenance-badge {
+  display: inline-flex;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  background: rgba(245, 158, 11, 0.14);
+  color: #fde68a;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  margin-bottom: 1.1rem;
+}
+
+.maintenance-card h1 {
+  font-family: 'Prompt', var(--font-sans);
+  font-size: clamp(1.4rem, 4vw, 1.95rem);
+  color: #f8fafc;
+  margin-bottom: 0.75rem;
+  line-height: 1.3;
+}
+
+.maintenance-msg {
+  color: #cbd5e1;
+  font-size: 0.94rem;
+  line-height: 1.7;
+  margin-bottom: 1.65rem;
+}
+
+.maintenance-staff-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem 1.4rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  font-size: 0.84rem;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.maintenance-staff-link:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+/* Dev Admin Panel UI */
+.rbac-tier-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.rbac-tier-card {
+  padding: 15px 16px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.rbac-tier-badge {
+  justify-self: start;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.rbac-tier-card.tier-1 .rbac-tier-badge { background: rgba(34, 197, 94, 0.18); color: #86efac; border: 1px solid rgba(74, 222, 128, 0.35); }
+.rbac-tier-card.tier-2 .rbac-tier-badge { background: rgba(168, 85, 247, 0.2); color: #e9d5ff; border: 1px solid rgba(192, 132, 252, 0.35); }
+.rbac-tier-card.tier-3 { border-color: rgba(251, 191, 36, 0.32); background: linear-gradient(155deg, rgba(245, 158, 11, 0.1), rgba(255, 255, 255, 0.025)); }
+.rbac-tier-card.tier-3 .rbac-tier-badge { background: rgba(245, 158, 11, 0.2); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.45); }
+
+.rbac-tier-card strong { color: #f7f4fa; font-size: 0.9rem; }
+.rbac-tier-card p { color: #aba3b5; font-size: 0.76rem; line-height: 1.55; margin: 0; }
+
+.dev-switch-box {
+  padding: 12px 14px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.035);
+  margin-bottom: 6px;
+}
+
+.dev-maint-head {
+  margin-bottom: 8px;
+}
+
+.dev-switch-box.is-danger {
+  border-color: rgba(245, 158, 11, 0.36);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.dev-switch-box small {
+  color: #b7aec5;
+  font-size: 0.72rem;
+}
+
+.dev-flags-stack {
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.dev-right-stack {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+.dev-sub-card {
+  padding: 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.dev-user-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.dev-user-info {
+  display: grid;
+  gap: 3px;
+}
+
+.dev-user-info strong { color: #f7f4fa; font-size: 0.86rem; }
+.dev-user-meta { color: #9f96ad; font-size: 0.72rem; }
+
+.dev-health-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.dev-health-grid > div {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+  display: grid;
+  gap: 4px;
+}
+
+.dev-health-grid span { font-size: 0.7rem; color: #9c94a8; }
+.dev-health-grid strong { font-size: 0.84rem; color: #f4effa; }
+
+.dev-only-nav span {
+  color: #fbbf24 !important;
+}
+
+.dev-log-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.dev-log-toolbar .admin-select {
+  width: auto;
+  min-width: 148px;
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 0.76rem;
+}
+
+.dev-log-ranges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.dev-range-btn {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #b7aec5;
+  font-size: 0.74rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.dev-range-btn:hover {
+  color: #f7f4fa;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.dev-range-btn.active {
+  background: rgba(168, 85, 247, 0.34);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(196, 138, 255, 0.45);
+}
+
+.dev-log-search-row {
+  margin-bottom: 8px;
+}
+
+.dev-log-search-row input {
+  min-height: 38px;
+  padding: 8px 12px;
+  font-size: 0.8rem;
+}
+
+.dev-log-summary {
+  margin: 0 0 10px;
+  font-size: 0.72rem;
+  color: #9f96ad;
+  line-height: 1.45;
+}
+
+.dev-log-day-group {
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+  overflow: hidden;
+}
+
+.dev-log-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #e6dcf5;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.dev-log-day-head::-webkit-details-marker { display: none; }
+.dev-log-day-head span::before { content: '▸ '; color: #b78ce0; }
+.dev-log-day-group[open] .dev-log-day-head span::before { content: '▾ '; }
+.dev-log-day-head b {
+  font-size: 0.7rem;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #cbbbe0;
+}
+
+.dev-log-day-body {
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.dev-log-list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.dev-log-row {
+  display: grid;
+  gap: 4px;
+}
+
+.dev-log-row.is-denied {
+  border-color: rgba(248, 113, 113, 0.35);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.dev-log-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.dev-log-top strong { font-size: 0.82rem; color: #f7f4fa; }
+.dev-log-top time { font-size: 0.7rem; color: #9c94a8; }
+
+@media (max-width: 900px) {
+  .rbac-tier-grid { grid-template-columns: 1fr; }
+  .dev-health-grid { grid-template-columns: 1fr; }
+}

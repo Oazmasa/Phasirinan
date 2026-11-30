@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=v6-20261128">
+  <link rel="stylesheet" href="style.css?v=v12-20261129">
 </head>
 <body class="admin-page admin-violet">
   <canvas class="admin-stars" id="adminStars" aria-hidden="true"></canvas>
@@ -49,7 +49,7 @@
           <button class="admin-primary-button" type="submit">เข้าสู่ระบบ <span aria-hidden="true">↗</span></button>
           <p class="admin-message" id="loginError" role="status" aria-live="polite"></p>
         </form>
-        <p class="admin-login-foot">พื้นที่สำหรับคณะกรรมการสภานักเรียนที่ได้รับอนุญาตเท่านั้น</p>
+        <p class="admin-login-foot">พื้นที่สำหรับคณะกรรมการสภานักเรียน (ขั้น 2) และ Dev Admin (ขั้น 3) ที่ได้รับอนุญาตเท่านั้น</p>
       </section>
 
       <section class="admin-dashboard admin-hidden" id="dashboardPanel">
@@ -62,10 +62,11 @@
           <button class="admin-nav-button" data-view="events"><span>▦</span> กิจกรรม/วาระ</button>
           <button class="admin-nav-button" data-view="polls"><span>◉</span> โหวตออนไลน์</button>
           <button class="admin-nav-button" data-view="committee"><span>♙</span> คณะกรรมการ</button>
-          <button class="admin-nav-button" data-view="data"><span>⟳</span> สำรองและประวัติ</button>
-          <button class="admin-nav-button" data-view="account"><span>⚙</span> ตั้งค่าบัญชี</button>
+          <button class="admin-nav-button dev-only-nav admin-hidden" data-view="data"><span>⟳</span> สำรองและประวัติ</button>
+          <button class="admin-nav-button dev-only-nav admin-hidden" data-view="account"><span>⚙</span> ตั้งค่าบัญชี</button>
+          <button class="admin-nav-button dev-only-nav admin-hidden" data-view="dev"><span>⚡</span> Dev Admin</button>
           <div class="sidebar-bottom">
-            <div class="admin-profile"><span class="profile-avatar">A</span><span><b id="profileName">Admin</b><small>ผู้ดูแลระบบ</small></span><i class="online-dot"></i></div>
+            <div class="admin-profile"><span class="profile-avatar">A</span><span><b id="profileName">Admin</b><small id="profileRoleLabel">ผู้ดูแลระบบ</small></span><i class="online-dot"></i></div>
             <button id="logoutButton" class="admin-logout">ออกจากระบบ <span>↗</span></button>
           </div>
         </aside>
@@ -180,7 +181,7 @@
             </div>
             <form id="marqueeForm" class="admin-editor marquee-admin-editor">
               <div class="editor-heading"><div><span class="admin-eyebrow">แถบข้อความวิ่งหน้าแรก</span><h3>แก้ไขข้อความวิ่งเลื่อนซ้าย</h3></div><span class="editor-icon">⇄</span></div>
-              <label for="marqueeLines">ข้อความที่ต้องการให้วิ่ง <span class="field-hint">ใส่ได้หลายข้อความ แยกบรรทัดละ 1 ข้อความ ระบบจะวิ่งต่อกันอัตโนมัติบนหน้าเว็บไซต์</span></label>
+              <label for="marqueeLines">ข้อความที่ต้องการให้วิ่ง <span class="field-hint">ใส่ได้หลายข้อความ แยกบรรทัดละ 1 ข้อความ ระบบจะวิ่งต่อกันอัตโนมัติบนหน้าเว็บทดลอง</span></label>
               <textarea id="marqueeLines" maxlength="1200" rows="4" placeholder="ภาศิวินัน · ผู้ลงสมัครสภานักเรียนโรงเรียนโค้งไผ่วิทยา&#10;รับฟังด้วยใจ · ลงมือทำไปด้วยกัน&#10;ทุกเสียงของนักเรียนมีความหมาย"></textarea>
               <div class="editor-actions">
                 <button class="admin-primary-button" type="submit">บันทึกข้อความวิ่ง <span>↗</span></button>
@@ -210,7 +211,7 @@
           </section>
 
           <section class="admin-view" data-panel="events">
-            <div class="workspace-heading"><div><span class="admin-eyebrow">ปฏิทินและวาระ</span><h2>กิจกรรมและวาระ</h2><p>เพิ่มกำหนดการและเลือกเผยแพร่บนหน้าเว็บไซต์</p></div></div>
+            <div class="workspace-heading"><div><span class="admin-eyebrow">ปฏิทินและวาระ</span><h2>กิจกรรมและวาระ</h2><p>เพิ่มกำหนดการทดสอบและเลือกเผยแพร่บนหน้าเว็บทดลอง</p></div></div>
             <div class="announcement-layout">
               <form id="eventForm" class="admin-editor">
                 <input type="hidden" id="eventId">
@@ -220,11 +221,11 @@
                 <label for="eventStart">วันและเวลา</label><div class="event-datetime-control"><input id="eventStart" type="datetime-local" required><button id="eventStartPicker" type="button" class="admin-secondary-button" aria-label="เปิดปฏิทินเลือกวันและเวลา">เลือกวันเวลา</button></div>
                 <label for="eventLocation">สถานที่ <span class="field-hint">ไม่บังคับ</span></label><input id="eventLocation" maxlength="140" placeholder="เช่น ห้องประชุมสภา">
                 <label for="eventDetail">รายละเอียด <span class="field-hint">ไม่บังคับ</span></label><textarea id="eventDetail" maxlength="1200" rows="4" placeholder="ข้อมูลเพิ่มเติมหรือวาระสำคัญ"></textarea>
-                <label for="eventStatus">สถานะ</label><select id="eventStatus" class="admin-select"><option value="เผยแพร่">แสดงบนหน้าเว็บไซต์</option><option value="ร่าง">ฉบับร่าง</option></select>
+                <label for="eventStatus">สถานะ</label><select id="eventStatus" class="admin-select"><option value="เผยแพร่">แสดงบนหน้าเว็บทดลอง</option><option value="ร่าง">ฉบับร่าง</option></select>
                 <div class="editor-actions"><button class="admin-primary-button" id="saveEventButton" type="submit">บันทึกกำหนดการ <span aria-hidden="true">↗</span></button><button class="admin-secondary-button admin-hidden" id="cancelEventEdit" type="button">ยกเลิกแก้ไข</button></div>
                 <p class="admin-message" id="eventMessage" role="status" aria-live="polite"></p>
               </form>
-              <div class="announcement-list-panel"><div class="admin-section-head"><div><h3>กำหนดการทั้งหมด</h3><p>รายการกิจกรรมและวาระการประชุมของสภา</p></div></div><div id="adminEventsList" class="announcement-list"><div class="admin-empty">กำลังโหลดกำหนดการ…</div></div></div>
+              <div class="announcement-list-panel"><div class="admin-section-head"><div><h3>กำหนดการทั้งหมด</h3><p>รายการในชุดทดสอบนี้เท่านั้น</p></div></div><div id="adminEventsList" class="announcement-list"><div class="admin-empty">กำลังโหลดกำหนดการ…</div></div></div>
             </div>
           </section>
 
@@ -348,15 +349,15 @@
                 <div class="editor-actions"><button class="admin-primary-button" type="submit" id="saveCommitteeButton">บันทึกข้อมูล <span>↗</span></button><button class="admin-secondary-button admin-hidden" type="button" id="cancelCommitteeEdit">ยกเลิกแก้ไข</button></div>
                 <p class="admin-message" id="committeeMessage" role="status" aria-live="polite"></p>
               </form>
-              <div class="announcement-list-panel"><div class="admin-section-head"><div><h3>รายชื่อคณะกรรมการ</h3><p>เลือกแก้ไขประวัติหรือลบรายชื่อคณะกรรมการ</p></div><button id="addCommitteeButton" class="admin-text-button" type="button">＋ เพิ่มรายชื่อ</button></div><div id="committeeList" class="announcement-list"><div class="admin-empty">กำลังโหลดรายชื่อ…</div></div></div>
+              <div class="announcement-list-panel"><div class="admin-section-head"><div><h3>รายชื่อคณะกรรมการ</h3><p>เลือกแก้ไขประวัติหรือลบรายการในเว็บทดลอง</p></div><button id="addCommitteeButton" class="admin-text-button" type="button">＋ เพิ่มรายชื่อ</button></div><div id="committeeList" class="announcement-list"><div class="admin-empty">กำลังโหลดรายชื่อ…</div></div></div>
             </div>
           </section>
 
           <section class="admin-view" data-panel="data">
-            <div class="workspace-heading"><div><span class="admin-eyebrow">จัดการข้อมูล</span><h2>สำรองข้อมูลและประวัติ</h2><p>ส่งออกหรือกู้คืนข้อมูลบนเบราว์เซอร์ พร้อมตรวจประวัติการแก้ไข</p></div></div>
+            <div class="workspace-heading"><div><span class="admin-eyebrow">จัดการข้อมูลทดลอง</span><h2>สำรองข้อมูลและประวัติ</h2><p>ส่งออกหรือกู้คืนข้อมูลทดสอบของเว็บทดลอง พร้อมตรวจประวัติการแก้ไข</p></div></div>
             <section class="admin-data-tools" aria-labelledby="backupHeading">
-              <div><h3 id="backupHeading">สำรองข้อมูลระบบ</h3><p>ไฟล์สำรองรวมรายชื่อคณะกรรมการ กำหนดการ ข้อความวิ่ง และประวัติการแก้ไข</p></div>
-              <div class="editor-actions"><button id="downloadStagingBackup" class="admin-primary-button" type="button">ดาวน์โหลดไฟล์สำรอง</button><label class="admin-secondary-button backup-import-label" for="restoreStagingBackup">กู้คืนจากไฟล์สำรอง</label><input id="restoreStagingBackup" type="file" accept="application/json,.json" hidden></div>
+              <div><h3 id="backupHeading">สำรองข้อมูลเว็บทดลอง</h3><p>ไฟล์สำรองรวมข้อร้องเรียนทดสอบ คณะกรรมการ กำหนดการ ประกาศ นโยบาย และประวัติการแก้ไข ไม่รวมข้อมูลจริง</p></div>
+              <div class="editor-actions"><button id="downloadStagingBackup" class="admin-primary-button" type="button">ดาวน์โหลดไฟล์สำรอง</button><label class="admin-secondary-button backup-import-label" for="restoreStagingBackup">กู้คืนจากไฟล์สำรอง</label><input id="restoreStagingBackup" type="file" accept="application/json,.json" hidden><button id="resetStagingTestData" class="admin-secondary-button danger-btn" type="button">รีเซ็ตข้อมูลทดสอบทั้งหมด</button></div>
               <p class="admin-message" id="backupMessage" role="status" aria-live="polite"></p>
             </section>
             <div class="admin-section-head audit-heading"><div><h3>ประวัติการแก้ไข</h3><p>บันทึกการเพิ่ม แก้ไข ลบ กู้คืน และสำรองข้อมูลในเบราว์เซอร์นี้</p></div><button id="clearStagingAudit" class="admin-text-button danger" type="button">ล้างประวัติ</button></div>
@@ -364,14 +365,172 @@
           </section>
 
           <section class="admin-view" data-panel="account">
-            <div class="workspace-heading"><div><span class="admin-eyebrow">ความปลอดภัยบัญชี</span><h2>ตั้งค่าบัญชี</h2><p>เปลี่ยนชื่อผู้ใช้หรือรหัสผ่านสำหรับเข้าสู่ระบบ</p></div></div>
+            <div class="workspace-heading"><div><span class="admin-eyebrow">สงวนสิทธิ์เฉพาะ Dev Admin (ขั้น 3)</span><h2>ตั้งค่าบัญชี Admin &amp; Dev</h2><p>เฉพาะ Dev Admin เท่านั้นที่เปลี่ยนชื่อผู้ใช้หรือรหัสผ่านของทั้งบัญชี Admin หลัก และบัญชี Dev Admin ได้</p></div></div>
             <form id="accountForm" class="admin-editor account-editor">
-              <label for="currentPassword">รหัสผ่านปัจจุบัน</label><input id="currentPassword" type="password" autocomplete="current-password" required>
-              <label for="newUsername">ชื่อผู้ใช้ใหม่</label><input id="newUsername" autocomplete="username" minlength="3" maxlength="40" value="PAS" required>
+              <label for="accountTargetRole">เลือกบัญชีที่ต้องการแก้ไข</label>
+              <select id="accountTargetRole" class="admin-select">
+                <option value="admin">บัญชี Admin หลัก (ขั้น 2 · ทีมสภา)</option>
+                <option value="dev">บัญชี Dev Admin (ขั้น 3 · สูงสุด)</option>
+              </select>
+              <label for="currentPassword">รหัสผ่านปัจจุบันของ Dev Admin (เพื่อยืนยันตัวตน)</label><input id="currentPassword" type="password" autocomplete="current-password" required>
+              <label for="newUsername">ชื่อผู้ใช้ใหม่</label><input id="newUsername" autocomplete="username" minlength="1" maxlength="40" value="ADMIN" required>
               <label for="newPassword">รหัสผ่านใหม่</label><input id="newPassword" type="password" autocomplete="new-password" minlength="4" maxlength="128" placeholder="อย่างน้อย 4 ตัวอักษร" required>
               <div class="editor-actions"><button class="admin-primary-button" type="submit">บันทึกข้อมูลบัญชี <span>↗</span></button></div>
               <p class="admin-message" id="accountMessage" role="status" aria-live="polite"></p>
             </form>
+          </section>
+
+          <section class="admin-view" data-panel="dev">
+            <div class="workspace-heading">
+              <div>
+                <span class="admin-eyebrow">ระดับสิทธิ์ขั้น 3 · สูงสุด</span>
+                <h2>Dev Admin Console</h2>
+                <p>ควบคุมระบบหลัก โหมดปิดปรับปรุงเว็บ สวิตช์เปิด–ปิดฟีเจอร์ และสิทธิ์ผู้ดูแลทั้ง 3 ขั้น</p>
+              </div>
+            </div>
+
+            <div class="rbac-tier-grid" aria-label="โครงสร้างสิทธิ์ 3 ขั้น">
+              <article class="rbac-tier-card tier-1">
+                <span class="rbac-tier-badge">ขั้น 1 · ใบเขียว</span>
+                <strong>ผู้ใช้งานทั่วไป (นักเรียน)</strong>
+                <p>เข้าดูหน้าเว็บปกติ โหวตออนไลน์ และส่งความคิดเห็นได้ — ไม่สามารถเข้าหน้าศูนย์จัดการ (Admin)</p>
+              </article>
+              <article class="rbac-tier-card tier-2">
+                <span class="rbac-tier-badge">ขั้น 2 · ทีมสภา</span>
+                <strong>Admin ทั่วไป</strong>
+                <p>จัดการข้อร้องเรียน ข่าวสาร นโยบาย กิจกรรม โหวต และคณะกรรมการ — ไม่สามารถเข้าถึงเมนู Dev Admin</p>
+              </article>
+              <article class="rbac-tier-card tier-3">
+                <span class="rbac-tier-badge">ขั้น 3 · สูงสุด</span>
+                <strong>Dev Admin (ผู้ดูแลระบบหลัก)</strong>
+                <p>ควบคุมโหมดปิดปรับปรุงเว็บ สวิตช์ฟีเจอร์ สร้าง/ระงับบัญชี Admin ทีมสภา และล้างเซสชันทั้งระบบ</p>
+              </article>
+            </div>
+
+            <div class="announcement-layout dev-admin-layout">
+              <form id="devConfigForm" class="admin-editor">
+                <div class="editor-heading">
+                  <div>
+                    <span class="admin-eyebrow">ควบคุมหน้าเว็บไซต์</span>
+                    <h3>โหมดปิดปรับปรุง &amp; สวิตช์ฟีเจอร์</h3>
+                  </div>
+                  <span class="editor-icon">⚡</span>
+                </div>
+
+                <div class="dev-switch-box is-danger">
+                  <div class="dev-maint-head">
+                    <span id="devMaintenanceLiveBadge" class="admin-poll-badge is-open">เว็บไซต์เปิดใช้งานปกติ</span>
+                  </div>
+                  <label class="poll-check-row">
+                    <input id="devMaintenanceToggle" type="checkbox">
+                    <span><strong>เปิดโหมดปิดปรับปรุงเว็บไซต์ (Maintenance Mode)</strong><br><small>ติ๊กเปิดแล้วระบบบันทึกทันที — หน้าเว็บทั่วไปทั้ง 6 หน้าจะแสดงหน้าแจ้งปิดปรับปรุงทันที (เข้าศูนย์จัดการได้ตามปกติ)</small></span>
+                  </label>
+                </div>
+
+                <label for="devMaintenanceMsg">ข้อความแจ้งเตือนช่วงปิดปรับปรุง</label>
+                <textarea id="devMaintenanceMsg" rows="2" maxlength="400" placeholder="เช่น เว็บไซต์กำลังอัปเดตระบบชั่วคราว จะกลับมาใช้งานได้ภายใน 15 นาที"></textarea>
+
+                <label>สวิตช์เปิด–ปิดฟีเจอร์หน้าเว็บ (Feature Flags)</label>
+                <div class="poll-toggle-stack dev-flags-stack">
+                  <label class="poll-check-row"><input id="flagVoice" type="checkbox" checked><span>เปิดใช้งานฟอร์มส่งความคิดเห็น (`voice.html`)</span></label>
+                  <label class="poll-check-row"><input id="flagPolls" type="checkbox" checked><span>เปิดใช้งานระบบโหวตออนไลน์หน้าแรก (`index.html`)</span></label>
+                  <label class="poll-check-row"><input id="flagMarquee" type="checkbox" checked><span>เปิดแสดงแถบข้อความประชาสัมพันธ์วิ่ง</span></label>
+                  <label class="poll-check-row"><input id="flagTeam" type="checkbox" checked><span>เปิดใช้งานหน้าทำเนียบคณะกรรมการ (`team.html`)</span></label>
+                  <label class="poll-check-row"><input id="flagAnalytics" type="checkbox" checked><span>เปิดเก็บสถิติผู้เข้าชมแบบไม่ระบุตัวตน</span></label>
+                </div>
+
+                <div class="editor-actions">
+                  <button id="saveDevConfigBtn" class="admin-primary-button" type="submit">บันทึกการตั้งค่าระบบ <span>↗</span></button>
+                </div>
+                <p class="admin-message" id="devConfigMessage" role="status" aria-live="polite"></p>
+              </form>
+
+              <div class="announcement-list-panel dev-right-stack">
+                <form id="devUserForm" class="admin-editor dev-sub-card">
+                  <div class="editor-heading">
+                    <div>
+                      <span class="admin-eyebrow">สิทธิ์ขั้น 2 · ทีมสภา</span>
+                      <h3>เพิ่มบัญชี Admin ทีมสภา</h3>
+                    </div>
+                  </div>
+                  <div class="poll-time-grid">
+                    <div>
+                      <label for="devNewAdminUser">ชื่อผู้ใช้ (Username)</label>
+                      <input id="devNewAdminUser" required minlength="3" maxlength="40" placeholder="เช่น PR01">
+                    </div>
+                    <div>
+                      <label for="devNewAdminName">ชื่อฝ่าย / ชื่อแสดง</label>
+                      <input id="devNewAdminName" maxlength="80" placeholder="เช่น ฝ่ายประชาสัมพันธ์">
+                    </div>
+                  </div>
+                  <label for="devNewAdminPass">รหัสผ่าน</label>
+                  <input id="devNewAdminPass" type="password" required minlength="4" maxlength="128" placeholder="อย่างน้อย 4 ตัวอักษร">
+                  <div class="editor-actions">
+                    <button id="saveDevUserBtn" class="admin-primary-button" type="submit">เพิ่มบัญชี Admin <span>↗</span></button>
+                  </div>
+                  <p class="admin-message" id="devUserMessage" role="status" aria-live="polite"></p>
+                </form>
+
+                <div class="dev-sub-card">
+                  <div class="admin-section-head">
+                    <div>
+                      <h3>รายชื่อบัญชี Admin เสริม</h3>
+                      <p>เปิด/ระงับสิทธิ์ หรือลบบัญชีทีมสภาได้ทันที</p>
+                    </div>
+                  </div>
+                  <div id="devAdminUsersList" class="announcement-list">
+                    <div class="admin-empty">กำลังโหลดรายชื่อบัญชี…</div>
+                  </div>
+                </div>
+
+                <div class="dev-sub-card">
+                  <div class="admin-section-head">
+                    <div>
+                      <h3>ตรวจสุขภาพระบบ &amp; ความปลอดภัย</h3>
+                      <p>เช็กสถานะ API และบังคับออกจากระบบทุกเครื่อง</p>
+                    </div>
+                  </div>
+                  <div class="dev-health-grid">
+                    <div><span>สภาพแวดล้อม</span><strong id="devEnvLabel">—</strong></div>
+                    <div><span>เวอร์ชันเซสชัน</span><strong id="devSessionVer">v1</strong></div>
+                    <div><span>ความเร็ว API</span><strong id="devPingResult">ยังไม่ทดสอบ</strong></div>
+                    <div><span>ข้อมูลในระบบ</span><strong id="devCountsLabel">—</strong></div>
+                  </div>
+                  <div class="editor-actions">
+                    <button id="devPingBtn" class="admin-secondary-button" type="button">ทดสอบความเร็ว API (Ping)</button>
+                    <button id="devRevokeSessionsBtn" class="admin-secondary-button danger-btn" type="button">บังคับออกจากระบบทุกเครื่อง</button>
+                  </div>
+                  <p class="admin-message" id="devHealthMessage" role="status" aria-live="polite"></p>
+                </div>
+
+                <div class="dev-sub-card">
+                  <div class="admin-section-head">
+                    <div>
+                      <h3>ประวัติการเข้าใช้งานรายบุคคล (Access Log)</h3>
+                      <p>ตรวจสอบว่าสภาคนไหนล็อกอินเข้ามาเวลาใด สำเร็จหรือใส่รหัสผิด (สร้างบัญชีแยกแต่ละคนด้านบนเพื่อให้ระบุตัวคนเข้าได้แม่นยำ)</p>
+                    </div>
+                    <button id="devClearLogsBtn" class="admin-text-button danger" type="button">ล้างประวัติ</button>
+                  </div>
+                  <div class="dev-log-toolbar">
+                    <div class="dev-log-ranges" role="tablist" aria-label="ช่วงเวลาประวัติการเข้าใช้งาน">
+                      <button type="button" class="dev-range-btn active" data-log-range="1d" role="tab" aria-selected="true">1 วัน</button>
+                      <button type="button" class="dev-range-btn" data-log-range="7d" role="tab" aria-selected="false">1 สัปดาห์</button>
+                      <button type="button" class="dev-range-btn" data-log-range="30d" role="tab" aria-selected="false">1 เดือน</button>
+                    </div>
+                    <select id="devLogUserFilter" class="admin-select" aria-label="กรองตามชื่อผู้ใช้">
+                      <option value="">ดูทุกคน</option>
+                    </select>
+                  </div>
+                  <div class="dev-log-search-row">
+                    <input id="devLogSearchInput" type="search" placeholder="ค้นหา ID เครื่อง (เช่น DEV-...), IP, ชื่อผู้ใช้ หรือเหตุการณ์..." autocomplete="off" aria-label="ค้นหาไอดีเครื่องหรือชื่อผู้ใช้">
+                  </div>
+                  <p id="devLogRangeSummary" class="dev-log-summary"></p>
+                  <div id="devAccessLogList" class="announcement-list dev-log-list">
+                    <div class="admin-empty">ยังไม่มีประวัติการเข้าใช้งาน</div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </section>
         </div>
         <img class="dashboard-glow-strip" src="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/e0e14572-12e1-4c08-b471-a21521844945.png" alt="" aria-hidden="true">
@@ -385,7 +544,7 @@
     <img id="postImageLightboxImage" alt="รูปประกาศขนาดเต็ม">
   </dialog>
 
-  <script src="config.js?v=v6-20261128"></script>
+  <script src="config.js?v=v12-20261129"></script>
   <script>
     const API_URL = window.COUNCIL_API_URL || '';
     const $ = (id) => document.getElementById(id);
@@ -403,7 +562,7 @@
     const loginError = $('loginError');
     const dashboardError = $('dashboardError');
     let token = sessionStorage.getItem('councilAdminToken') || '';
-    let username = sessionStorage.getItem('councilAdminUsername') || 'PAS';
+    let username = sessionStorage.getItem('councilAdminUsername') || 'ADMIN';
     let records = [];
     let announcements = [];
     let policies = [];
@@ -432,6 +591,9 @@
       element.dataset.state = state;
     }
     function switchView(name) {
+      if ((name === 'dev' || name === 'account' || name === 'data') && sessionStorage.getItem('councilAdminRole') !== 'dev') {
+        name = 'overview';
+      }
       document.querySelectorAll('.admin-view').forEach(view => view.classList.toggle('active', view.dataset.panel === name));
       document.querySelectorAll('.admin-nav-button').forEach(button => { const active = button.dataset.view === name; button.classList.toggle('active', active); if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current'); });
     }
@@ -439,15 +601,49 @@
     switchView(document.querySelector('.admin-view.active')?.dataset.panel || 'overview');
     document.querySelectorAll('[data-open-view]').forEach(button => button.addEventListener('click', () => switchView(button.dataset.openView)));
 
+    async function fetchBestEffortIp() {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 1400);
+        const r = await fetch('https://api.ipify.org?format=json', { signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!r.ok) return '';
+        const j = await r.json();
+        return String(j.ip || '').slice(0, 64);
+      } catch { return ''; }
+    }
+    function getAdminDeviceTag() {
+      try {
+        const k = 'council-admin-device-tag';
+        let tag = localStorage.getItem(k) || '';
+        if (!/^DEV-[A-Z0-9]{6}$/.test(tag)) {
+          tag = 'DEV-' + Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, 'X');
+          localStorage.setItem(k, tag);
+        }
+        const isMob = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '');
+        return `${isMob ? 'มือถือ' : 'คอมพิวเตอร์'} (${tag})`;
+      } catch { return 'ไม่ทราบอุปกรณ์'; }
+    }
     $('loginForm').addEventListener('submit', async event => {
       event.preventDefault();
       const button = event.currentTarget.querySelector('button[type="submit"]');
       button.disabled = true; setFormFeedback(loginError, 'กำลังตรวจสอบบัญชี…', 'info');
       try {
-        const result = await api({ action: 'login', username: $('adminUsername').value.trim(), password: $('adminPassword').value });
+        const clientIp = await fetchBestEffortIp();
+        const deviceInfo = getAdminDeviceTag();
+        const result = await api({
+          action: 'login',
+          username: $('adminUsername').value.trim(),
+          password: $('adminPassword').value,
+          clientIp,
+          deviceInfo
+        });
         token = result.token; username = result.username || $('adminUsername').value.trim();
-        sessionStorage.setItem('councilAdminToken', token); sessionStorage.setItem('councilAdminUsername', username);
+        const role = result.role || 'admin';
+        const displayName = result.displayName || username;
+        sessionStorage.setItem('councilAdminToken', token); sessionStorage.setItem('councilAdminUsername', username); sessionStorage.setItem('councilAdminRole', role); sessionStorage.setItem('councilAdminDisplayName', displayName);
         $('loginForm').reset(); $('adminUsername').value = username; openDashboard();
+        window.dispatchEvent(new CustomEvent('council-admin-auth', { detail: { token, role, username, displayName } }));
       } catch (error) { setFormFeedback(loginError, error.message, 'error'); }
       finally { button.disabled = false; }
     });
@@ -683,10 +879,23 @@
       });
       $('emptyState').classList.add('admin-hidden');
     }
+    $('resetStagingTestData')?.addEventListener('click', () => {
+      if (!confirm('รีเซ็ตข้อมูลทดสอบทั้งหมดในเว็บทดลอง (ข้อร้องเรียน โพล ประวัติ และแคชการส่ง) ใช่ไหม?')) return;
+      [
+        'council-staging-records-v1',
+        'council-staging-polls-v1',
+        'council-staging-poll-votes-v1',
+        'council-voter-cast-v1',
+        'council-feedback-cooldown-until',
+        'council-staging-audit-v1'
+      ].forEach(key => { try { localStorage.removeItem(key); } catch {} });
+      setAdminFeedback('รีเซ็ตข้อมูลทดสอบในเว็บทดลองเรียบร้อยแล้ว', 'success');
+      loadAll();
+    });
     $('statusFilter').addEventListener('change', renderRecords);
     $('refreshButton').addEventListener('click', loadAll);
     $('logoutButton').addEventListener('click', logout);
-    function logout() { sessionStorage.removeItem('councilAdminToken'); sessionStorage.removeItem('councilAdminUsername'); token = ''; dashboardPanel.classList.add('admin-hidden'); loginPanel.classList.remove('admin-hidden'); }
+    function logout() { sessionStorage.removeItem('councilAdminToken'); sessionStorage.removeItem('councilAdminUsername'); sessionStorage.removeItem('councilAdminRole'); token = ''; dashboardPanel.classList.add('admin-hidden'); loginPanel.classList.remove('admin-hidden'); window.dispatchEvent(new CustomEvent('council-admin-auth', { detail: { token: '', role: '', username: '' } })); }
 
     function resetPostForm() { $('announcementForm').reset(); $('announcementId').value = ''; $('postImageFileId').value = ''; $('postImagePreview').classList.add('admin-hidden'); $('postImagePreviewImg').removeAttribute('src'); $('editorTitle').textContent = 'สร้างประกาศใหม่'; $('savePostButton').innerHTML = 'บันทึกประกาศ <span>↗</span>'; $('cancelEditButton').classList.add('admin-hidden'); $('announcementMessage').textContent = ''; }
     function isSafeHttpUrl(value) { try { const url = new URL(value); return url.protocol === 'https:' || url.protocol === 'http:'; } catch { return false; } }
@@ -890,14 +1099,24 @@
       finally { button.disabled = false; }
     });
     $('cancelPolicyEditButton').addEventListener('click', resetPolicyForm);
+    $('accountTargetRole')?.addEventListener('change', () => {
+      $('newUsername').value = $('accountTargetRole').value === 'dev' ? (username || 'P') : 'ADMIN';
+    });
     $('accountForm').addEventListener('submit', async event => {
       event.preventDefault(); const button = event.currentTarget.querySelector('button[type="submit"]'); button.disabled = true;
       try {
-        const result = await api({ action: 'changeCredentials', token, currentPassword: $('currentPassword').value, username: $('newUsername').value.trim(), password: $('newPassword').value });
-        if (result.token) token = result.token;
-        username = result.username || $('newUsername').value.trim();
-        sessionStorage.setItem('councilAdminToken', token); sessionStorage.setItem('councilAdminUsername', username); $('profileName').textContent = 'Admin'; $('welcomeName').textContent = 'Admin';
-        $('accountForm').reset(); $('newUsername').value = username; setFormFeedback($('accountMessage'), 'อัปเดตข้อมูลบัญชีแล้ว กรุณาใช้ชื่อผู้ใช้และรหัสผ่านใหม่ในการเข้าสู่ระบบครั้งถัดไป', 'success');
+        const targetRole = $('accountTargetRole')?.value || 'admin';
+        const result = await api({ action: 'changeCredentials', token, targetRole, currentPassword: $('currentPassword').value, username: $('newUsername').value.trim(), password: $('newPassword').value });
+        if (result.token) { token = result.token; sessionStorage.setItem('councilAdminToken', token); }
+        if (targetRole === 'dev') {
+          username = result.username || $('newUsername').value.trim();
+          sessionStorage.setItem('councilAdminUsername', username);
+          $('profileName').textContent = username;
+        }
+        $('accountForm').reset();
+        if ($('accountTargetRole')) $('accountTargetRole').value = targetRole;
+        $('newUsername').value = targetRole === 'dev' ? username : (result.username || 'ADMIN');
+        setFormFeedback($('accountMessage'), `อัปเดตบัญชี ${targetRole === 'dev' ? 'Dev Admin (ขั้น 3)' : 'Admin หลัก (ขั้น 2)'} เป็น "${result.username || ''}" เรียบร้อยแล้ว`, 'success');
       } catch (error) { setFormFeedback($('accountMessage'), error.message, 'error'); }
       finally { button.disabled = false; }
     });
@@ -914,9 +1133,10 @@
     if (matchMedia('(min-width: 900px) and (orientation: landscape)').matches && !reducedMotion) { planet.addEventListener('canplay', () => planet.classList.add('ready'), { once: true }); planet.play().catch(() => {}); }
     if (token) openDashboard();
   </script>
-  <script src="motion.js?v=v6-20261128"></script>
-  <script src="committee.js?v=v6-20261128"></script>
-  <script src="staging-features.js?v=v6-20261128"></script>
-  <script src="polls.js?v=v6-20261128"></script>
+  <script src="motion.js?v=v12-20261129"></script>
+  <script src="committee.js?v=v12-20261129"></script>
+  <script src="staging-features.js?v=v12-20261129"></script>
+  <script src="polls.js?v=v12-20261129"></script>
+  <script src="dev-admin.js?v=v12-20261129"></script>
 </body>
 </html>
