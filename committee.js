@@ -232,13 +232,18 @@
 
   function compressPhoto(file) {
     return createImageBitmap(file).then(bitmap => {
-      const scale = Math.min(1, 640 / Math.max(bitmap.width, bitmap.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      bitmap.close();
-      return canvas.toDataURL('image/jpeg', 0.8);
+      try {
+        const scale = Math.min(1, 640 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas unavailable');
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/jpeg', 0.8);
+      } finally {
+        bitmap.close();
+      }
     });
   }
 
@@ -322,12 +327,18 @@
           remove.disabled = true;
           try {
             if (isLiveApi() && getAdminToken()) {
-              await window.councilApi({ action: 'deleteCommittee', token: getAdminToken(), id: member.id });
+              const res = await window.councilApi({ action: 'deleteCommittee', token: getAdminToken(), id: member.id });
+              if (res && res.ok === false && !/ไม่รู้จักคำสั่งนี้/.test(res.error || '')) {
+                throw new Error(res.error || 'ลบข้อมูลไม่สำเร็จ');
+              }
             }
-          } catch { /* Continue local removal if backend not updated yet */ }
-          members = members.filter(entry => entry.id !== member.id);
-          photoCache.delete(member.id);
-          syncLocal(isEn ? 'Deleted' : 'ลบ', member.name);
+            members = members.filter(entry => entry.id !== member.id);
+            photoCache.delete(member.id);
+            syncLocal(isEn ? 'Deleted' : 'ลบ', member.name);
+          } catch (err) {
+            $('committeeMessage').textContent = err?.message || (isEn ? 'Failed to delete' : 'ลบข้อมูลไม่สำเร็จ');
+            remove.disabled = false;
+          }
         });
         actions.append(edit, remove); row.append(portrait, details, actions); return row;
       }));

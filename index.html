@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Prompt:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=v9-20261129">
+  <link rel="stylesheet" href="style.css?v=v13-20261205">
 </head>
 <body class="ambient-site">
   <div class="site-ambient-bg" aria-hidden="true">
@@ -26,7 +26,7 @@
   <header class="site-header">
     <div class="nav-container">
       <a class="brand-logo" href="index.html" aria-label="ภาศิวินัน เบอร์ 1 สภานักเรียน โรงเรียนโค้งไผ่วิทยา">
-        <img class="brand-logo-img" src="assets/logo.jpg?v=2" alt="โลโก้ภาศิวินัน เบอร์ 1">
+        <img class="brand-logo-img" src="assets/logo.jpg?v=2" alt="โลโก้ภาศิวินัน เบอร์ 1" width="42" height="42">
         <span class="brand-logo-text">
           <span class="brand-title-row"><span class="logo-serif logo-local">ภาศิวินัน</span><span class="brand-no1-pill">เบอร์ 1</span></span>
           <span class="logo-sub">ผู้ลงสมัครสภานักเรียน · โรงเรียนโค้งไผ่วิทยา</span>
@@ -68,7 +68,7 @@
       <!-- Hero Section Content (z-10) -->
       <div class="hero-content">
         <div class="hero-logo-badge hero-step hero-step-1">
-          <img src="assets/logo.jpg?v=2" alt="โลโก้พรรคภาศิวินัน เบอร์ 1">
+          <img src="assets/logo.jpg?v=2" alt="โลโก้พรรคภาศิวินัน เบอร์ 1" width="88" height="88" fetchpriority="high">
         </div>
 
         <h1 class="hero-headline hero-headline-brand" aria-label="PHASIWINAN">
@@ -138,7 +138,7 @@
         <div class="section-kicker">
           <span class="kicker-index">LIVE</span>
           <span class="kicker-line"></span>
-          <span class="kicker-text">STUDENT POLL · โหวตออนไลน์สภานักเรียน</span>
+          <span class="kicker-text" id="activePollHeading">STUDENT POLL · โหวตออนไลน์สภานักเรียน</span>
         </div>
         <div id="publicPollList" class="public-poll-list" aria-live="polite"></div>
       </div>
@@ -209,7 +209,7 @@
       <div class="footer-top">
         <div class="footer-brand">
           <div class="footer-brand-head">
-            <img class="footer-logo-img" src="assets/logo.jpg?v=2" alt="โลโก้ภาศิวินัน">
+            <img class="footer-logo-img" src="assets/logo.jpg?v=2" alt="โลโก้ภาศิวินัน" width="36" height="36" loading="lazy">
             <span class="footer-logo">ภาศิวินัน</span>
           </div>
           <p>สภานักเรียน โรงเรียนโค้งไผ่วิทยา · รับฟังด้วยใจ ลงมือทำไปด้วยกัน</p>
@@ -235,12 +235,13 @@
     <img id="publicPostImageLightboxImage" alt="รูปประกาศขนาดเต็ม">
   </dialog>
 
-  <script src="motion.js?v=v9-20261129"></script>
-  <script src="config.js?v=v9-20261129"></script>
-  <script src="script.js?v=v9-20261129"></script>
-  <script src="committee.js?v=v9-20261129"></script>
-  <script src="staging-features.js?v=v9-20261129"></script>
-  <script src="polls.js?v=v9-20261129"></script>
-  <script src="dev-admin.js?v=v9-20261129"></script>
+  <script src="motion.js?v=v13-20261205"></script>
+  <script src="config.js?v=v13-20261205"></script>
+  <script src="diagnostics.js?v=v13-20261205"></script>
+  <script src="script.js?v=v13-20261205"></script>
+  <script src="committee.js?v=v13-20261205"></script>
+  <script src="staging-features.js?v=v13-20261205"></script>
+  <script src="polls.js?v=v13-20261205"></script>
+  <script src="dev-admin.js?v=v13-20261205"></script>
 </body>
 </html>

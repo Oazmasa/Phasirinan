@@ -16,11 +16,17 @@ function openPublicPostImage(image) {
   publicPostImageLightbox.showModal();
 }
 
-async function loadPublicPolicies() {
+let policyLoadInFlight = null;
+let lastPolicyLoadAt = 0;
+async function loadPublicPolicies(force = false) {
   const container = document.getElementById('policyList');
   if (!container || !COUNCIL_API_URL) return;
+  if (!force && lastPolicyLoadAt && Date.now() - lastPolicyLoadAt < 12000) return;
+  if (policyLoadInFlight) return policyLoadInFlight;
+  policyLoadInFlight = (async () => {
   try {
     const result = await apiFetch(COUNCIL_API_URL, { action: 'publicPolicies' });
+    lastPolicyLoadAt = Date.now();
     const allPolicies = result.policies || [];
     const previewLimit = Number(container.dataset.previewLimit || 0);
     const policies = previewLimit > 0 ? allPolicies.slice(0, previewLimit) : allPolicies;
@@ -76,7 +82,10 @@ async function loadPublicPolicies() {
           image.src = inlinePolicyImg;
         } else if (policy.hasImage) {
           const triggerLoad = () => {
-            if (observer) observer.unobserve(image);
+            if (observer) {
+              observer.unobserve(card);
+              observer.disconnect();
+            }
             loadPolicyImageViaApi();
           };
           const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) triggerLoad(); }) : null;
@@ -98,9 +107,13 @@ async function loadPublicPolicies() {
     container.replaceChildren(cards);
   } catch (error) {
     container.innerHTML = '<p class="policy-empty">โหลดนโยบายไม่สำเร็จ กรุณาลองใหม่ภายหลัง</p>';
+  } finally {
+    policyLoadInFlight = null;
   }
+  })();
+  return policyLoadInFlight;
 }
-loadPublicPolicies();
+loadPublicPolicies(true);
 
 // ประกาศที่เผยแพร่จากหน้าผู้ดูแลจะแสดงตรงส่วนข่าวสารนี้โดยอัตโนมัติ
 function parsePublicHttpUrl(value) {
@@ -109,11 +122,17 @@ function parsePublicHttpUrl(value) {
     return url.protocol === 'http:' || url.protocol === 'https:' ? url : null;
   } catch { return null; }
 }
-async function loadPublicAnnouncements() {
+let announcementLoadInFlight = null;
+let lastAnnouncementLoadAt = 0;
+async function loadPublicAnnouncements(force = false) {
   const banner = document.getElementById('newsBanner');
   if (!banner || !COUNCIL_API_URL) return;
+  if (!force && lastAnnouncementLoadAt && Date.now() - lastAnnouncementLoadAt < 12000) return;
+  if (announcementLoadInFlight) return announcementLoadInFlight;
+  announcementLoadInFlight = (async () => {
   try {
     const result = await apiFetch(COUNCIL_API_URL, { action: 'publicAnnouncements' });
+    lastAnnouncementLoadAt = Date.now();
     const posts = result.announcements || [];
     if (!posts.length) return;
     const list = document.createElement('div');
@@ -226,24 +245,30 @@ async function loadPublicAnnouncements() {
     banner.classList.add('news-posts-live');
   } catch (error) {
     // หากระบบประกาศยังไม่พร้อม ให้แสดงข้อความอธิบายเริ่มต้นต่อไป
+  } finally {
+    announcementLoadInFlight = null;
   }
+  })();
+  return announcementLoadInFlight;
 }
-loadPublicAnnouncements();
+loadPublicAnnouncements(true);
 window.addEventListener('storage', (event) => {
-  if (!event.key || event.key === 'council-staging-policies-v1') loadPublicPolicies();
-  if (!event.key || event.key === 'council-staging-announcements-v1') loadPublicAnnouncements();
+  if (!event.key || event.key === 'council-staging-policies-v1') loadPublicPolicies(true);
+  if (!event.key || event.key === 'council-staging-announcements-v1') loadPublicAnnouncements(true);
 });
 window.addEventListener('focus', () => {
-  loadPublicPolicies();
-  loadPublicAnnouncements();
+  loadPublicPolicies(false);
+  loadPublicAnnouncements(false);
 });
 
 function renderPostText(container, text) {
   String(text || '').split(/(https?:\/\/[^\s]+)/g).forEach((part) => {
     if (!/^https?:\/\//i.test(part)) { container.append(document.createTextNode(part)); return; }
-    const url = part.replace(/[),.!?\]]+$/g, '');
-    const link = document.createElement('a'); link.href = url; link.textContent = url; link.target = '_blank'; link.rel = 'noopener noreferrer';
-    container.append(link, document.createTextNode(part.slice(url.length)));
+    const rawUrl = part.replace(/[),.!?\]]+$/g, '');
+    const parsed = parsePublicHttpUrl(rawUrl);
+    if (!parsed) { container.append(document.createTextNode(part)); return; }
+    const link = document.createElement('a'); link.href = parsed.href; link.textContent = rawUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
+    container.append(link, document.createTextNode(part.slice(rawUrl.length)));
   });
 }
 
@@ -307,6 +332,8 @@ document.addEventListener('keydown', (event) => {
 (() => {
   if (!COUNCIL_API_URL || typeof window.councilApi !== 'function') return;
   try {
+    const cachedCfg = JSON.parse(localStorage.getItem(window.COUNCIL_ENVIRONMENT === 'staging' ? 'council-staging-dev-config-v1' : 'council-public-sys-config-v1') || 'null');
+    if (cachedCfg?.features?.analytics === false) return;
     const idKey = 'council-anon-visitor-id';
     let visitorId = localStorage.getItem(idKey) || '';
     if (!/^[A-Za-z0-9_-]{8,80}$/.test(visitorId)) {

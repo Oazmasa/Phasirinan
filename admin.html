@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=v12-20261129">
+  <link rel="stylesheet" href="style.css?v=v13-20261205">
 </head>
 <body class="admin-page admin-violet">
   <canvas class="admin-stars" id="adminStars" aria-hidden="true"></canvas>
@@ -22,7 +22,7 @@
   <div class="admin-frame">
     <header class="admin-topbar">
       <a class="admin-brand" href="index.html" aria-label="กลับหน้าเว็บไซต์ ภาศิวินัน">
-        <img class="admin-logo-img" src="assets/logo.jpg?v=2" alt="โลโก้ภาศิวินัน">
+        <img class="admin-logo-img" src="assets/logo.jpg?v=2" alt="โลโก้ภาศิวินัน" width="36" height="36">
         <span><strong>ภาศิวินัน</strong><small>ศูนย์จัดการสภา</small></span>
       </a>
       <nav class="admin-quick-nav" aria-label="เมนูหลัก">
@@ -503,6 +503,37 @@
                   <p class="admin-message" id="devHealthMessage" role="status" aria-live="polite"></p>
                 </div>
 
+                <div class="dev-sub-card" id="devDiagCard">
+                  <div class="admin-section-head">
+                    <div>
+                      <h3>ศูนย์ตรวจสอบบั๊ก ประสิทธิภาพ &amp; Telemetry</h3>
+                      <p>ดักจับ Error ฝั่งหน้าเว็บ อัตราสำเร็จ/ความเร็ว API และตรวจสุขภาพอัตโนมัติ (ไม่บันทึกข้อมูลลับ)</p>
+                    </div>
+                  </div>
+                  <div class="dev-health-grid">
+                    <div><span>JS Errors สะสม</span><strong id="diagErrCount">0 (สะอาด)</strong></div>
+                    <div><span>API Success · Latency</span><strong id="diagApiStats">—</strong></div>
+                    <div><span>Web Perf (FCP · CLS)</span><strong id="diagPerfStats">—</strong></div>
+                    <div><span>LocalStorage</span><strong id="diagStorageStats">—</strong></div>
+                  </div>
+                  <div class="editor-actions">
+                    <button id="devRunSelfCheckBtn" class="admin-primary-button" type="button">รันตรวจสุขภาพระบบอัตโนมัติ <span>↗</span></button>
+                    <button id="devExportDiagBtn" class="admin-secondary-button" type="button">ส่งออก Diagnostics (JSON)</button>
+                  </div>
+                  <p class="admin-message" id="devDiagMessage" role="status" aria-live="polite"></p>
+                  <div id="devSelfCheckResults" class="diag-check-list admin-hidden" aria-live="polite"></div>
+                  <div class="dev-log-toolbar">
+                    <div class="dev-log-ranges" role="tablist" aria-label="หมวดบันทึก Diagnostics">
+                      <button type="button" class="dev-range-btn active" data-diag-tab="errors" role="tab" aria-selected="true">รายการบั๊ก (Errors)</button>
+                      <button type="button" class="dev-range-btn" data-diag-tab="api" role="tab" aria-selected="false">API Traces (APM)</button>
+                    </div>
+                    <button id="devClearDiagBtn" class="admin-text-button danger" type="button">ล้างแท็บนี้</button>
+                  </div>
+                  <div id="devDiagList" class="announcement-list dev-log-list">
+                    <div class="admin-empty">กำลังโหลดข้อมูล Telemetry…</div>
+                  </div>
+                </div>
+
                 <div class="dev-sub-card">
                   <div class="admin-section-head">
                     <div>
@@ -544,7 +575,8 @@
     <img id="postImageLightboxImage" alt="รูปประกาศขนาดเต็ม">
   </dialog>
 
-  <script src="config.js?v=v12-20261129"></script>
+  <script src="config.js?v=v13-20261205"></script>
+  <script src="diagnostics.js?v=v13-20261205"></script>
   <script>
     const API_URL = window.COUNCIL_API_URL || '';
     const $ = (id) => document.getElementById(id);
@@ -617,7 +649,16 @@
         const k = 'council-admin-device-tag';
         let tag = localStorage.getItem(k) || '';
         if (!/^DEV-[A-Z0-9]{6}$/.test(tag)) {
-          tag = 'DEV-' + Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, 'X');
+          const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+          let rnd = '';
+          if (window.crypto?.getRandomValues) {
+            const bytes = new Uint32Array(6);
+            window.crypto.getRandomValues(bytes);
+            for (let i = 0; i < 6; i += 1) rnd += chars[bytes[i] % chars.length];
+          } else {
+            rnd = Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, 'X');
+          }
+          tag = 'DEV-' + rnd;
           localStorage.setItem(k, tag);
         }
         const isMob = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '');
@@ -650,7 +691,8 @@
 
     function openDashboard() {
       loginPanel.classList.add('admin-hidden'); dashboardPanel.classList.remove('admin-hidden');
-      $('profileName').textContent = 'Admin'; $('welcomeName').textContent = 'Admin'; $('newUsername').value = username;
+      const displayName = sessionStorage.getItem('councilAdminDisplayName') || username || 'Admin';
+      $('profileName').textContent = displayName; $('welcomeName').textContent = displayName; $('newUsername').value = username;
       if (!reducedMotion) dashboardPanel.classList.add('admin-enter');
       loadAll();
     }
@@ -779,7 +821,7 @@
       updateStatusAppearance();
       select.addEventListener('change', async () => {
         select.disabled = true;
-        try { await api({ action: 'updateStatus', token, id: record.id, status: select.value }); record.status = select.value; updateStatusAppearance(); renderRecords(); setAdminFeedback('อัปเดตสถานะเป็น ' + record.status + ' แล้ว', 'success'); }
+        try { await api({ action: 'updateStatus', token, id: record.id, status: select.value, expectedTitle: record.title || '' }); record.status = select.value; updateStatusAppearance(); renderRecords(); setAdminFeedback('อัปเดตสถานะเป็น ' + record.status + ' แล้ว', 'success'); }
         catch (error) { setAdminFeedback(error.message, 'error'); await loadAll(); }
         finally { select.disabled = false; }
       });
@@ -895,7 +937,15 @@
     $('statusFilter').addEventListener('change', renderRecords);
     $('refreshButton').addEventListener('click', loadAll);
     $('logoutButton').addEventListener('click', logout);
-    function logout() { sessionStorage.removeItem('councilAdminToken'); sessionStorage.removeItem('councilAdminUsername'); sessionStorage.removeItem('councilAdminRole'); token = ''; dashboardPanel.classList.add('admin-hidden'); loginPanel.classList.remove('admin-hidden'); window.dispatchEvent(new CustomEvent('council-admin-auth', { detail: { token: '', role: '', username: '' } })); }
+    function logout() {
+      sessionStorage.removeItem('councilAdminToken');
+      sessionStorage.removeItem('councilAdminUsername');
+      sessionStorage.removeItem('councilAdminRole');
+      sessionStorage.removeItem('councilAdminDisplayName');
+      token = ''; records = []; announcements = []; policies = []; visitStats = null;
+      dashboardPanel.classList.add('admin-hidden'); loginPanel.classList.remove('admin-hidden');
+      window.dispatchEvent(new CustomEvent('council-admin-auth', { detail: { token: '', role: '', username: '' } }));
+    }
 
     function resetPostForm() { $('announcementForm').reset(); $('announcementId').value = ''; $('postImageFileId').value = ''; $('postImagePreview').classList.add('admin-hidden'); $('postImagePreviewImg').removeAttribute('src'); $('editorTitle').textContent = 'สร้างประกาศใหม่'; $('savePostButton').innerHTML = 'บันทึกประกาศ <span>↗</span>'; $('cancelEditButton').classList.add('admin-hidden'); $('announcementMessage').textContent = ''; }
     function isSafeHttpUrl(value) { try { const url = new URL(value); return url.protocol === 'https:' || url.protocol === 'http:'; } catch { return false; } }
@@ -908,7 +958,7 @@
       container.append(group);
     }
     function addPostImage(container, item, imageAction = 'adminAnnouncementImage', observerRoot = $('announcementsList')) {
-      const directDataUrl = /^data:image\//i.test(String(item.imageDataUrl || item.imageUrl || '')) ? (item.imageDataUrl || item.imageUrl) : '';
+      const directDataUrl = /^data:image\/(jpeg|jpg|png|webp|gif|avif);base64,/i.test(String(item.imageDataUrl || item.imageUrl || '')) ? (item.imageDataUrl || item.imageUrl) : '';
       if (!item.imageFileId && !directDataUrl) return;
       const image = document.createElement('img');
       image.className = 'announcement-card-image';
@@ -958,11 +1008,15 @@
       if (!blob || blob.size > 500 * 1024) throw new Error('ย่อไฟล์รูปไม่สำเร็จ กรุณาเลือกภาพที่มีขนาดเล็กลง');
       return await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error('อ่านไฟล์รูปไม่สำเร็จ')); reader.readAsDataURL(blob); });
     }
+    let activePostPreviewUrl = '';
+    let activePolicyPreviewUrl = '';
     $('postImageFile').addEventListener('change', event => {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
       $('postImageFileId').value = '';
-      showImagePreview(URL.createObjectURL(file), 'รูปที่เลือกไว้สำหรับประกาศ');
+      if (activePostPreviewUrl) URL.revokeObjectURL(activePostPreviewUrl);
+      activePostPreviewUrl = URL.createObjectURL(file);
+      showImagePreview(activePostPreviewUrl, 'รูปที่เลือกไว้สำหรับประกาศ');
     });
     function renderAnnouncements() {
       $('publishedCount').textContent = announcements.filter(item => item.status === 'เผยแพร่').length;
@@ -1082,7 +1136,9 @@
       const file = event.target.files && event.target.files[0];
       if (!file) return;
       $('policyImageFileId').value = '';
-      $('policyImagePreviewImg').src = URL.createObjectURL(file);
+      if (activePolicyPreviewUrl) URL.revokeObjectURL(activePolicyPreviewUrl);
+      activePolicyPreviewUrl = URL.createObjectURL(file);
+      $('policyImagePreviewImg').src = activePolicyPreviewUrl;
       $('policyImageHelp').textContent = 'ภาพใหม่สำหรับนโยบาย';
       $('policyImagePreview').classList.remove('admin-hidden');
     });
@@ -1128,15 +1184,16 @@
       ctx.clearRect(0, 0, innerWidth, innerHeight);
       for (let i = 0; i < Math.floor(innerWidth * innerHeight / 6800); i++) { const x = random() * innerWidth; const y = random() * innerHeight; const radius = random() * 1.1 + 0.25; ctx.fillStyle = `rgba(238,224,255,${random() * 0.55 + 0.15})`; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill(); }
     }
-    drawStars(); addEventListener('resize', drawStars, { passive: true });
+    let adminStarResizeTimer = 0;
+    drawStars(); addEventListener('resize', () => { clearTimeout(adminStarResizeTimer); adminStarResizeTimer = setTimeout(drawStars, 180); }, { passive: true });
     const planet = $('adminPlanet');
     if (matchMedia('(min-width: 900px) and (orientation: landscape)').matches && !reducedMotion) { planet.addEventListener('canplay', () => planet.classList.add('ready'), { once: true }); planet.play().catch(() => {}); }
     if (token) openDashboard();
   </script>
-  <script src="motion.js?v=v12-20261129"></script>
-  <script src="committee.js?v=v12-20261129"></script>
-  <script src="staging-features.js?v=v12-20261129"></script>
-  <script src="polls.js?v=v12-20261129"></script>
-  <script src="dev-admin.js?v=v12-20261129"></script>
+  <script src="motion.js?v=v13-20261205"></script>
+  <script src="committee.js?v=v13-20261205"></script>
+  <script src="staging-features.js?v=v13-20261205"></script>
+  <script src="polls.js?v=v13-20261205"></script>
+  <script src="dev-admin.js?v=v13-20261205"></script>
 </body>
 </html>

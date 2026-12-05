@@ -98,35 +98,43 @@
     }
   }
 
-  async function syncPublicSystemConfig() {
+  let lastConfigSyncAt = 0;
+  let configSyncInFlight = null;
+  async function syncPublicSystemConfig(force = false) {
     if (isAdminPage) return;
-    try {
-      const stagingDirect = window.COUNCIL_ENVIRONMENT === 'staging'
-        ? JSON.parse(localStorage.getItem('council-staging-dev-config-v1') || 'null')
-        : null;
-      const cached = stagingDirect || JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-      if (cached) applyPublicSystemConfig(cached);
-    } catch {}
-    if (typeof window.councilApi !== 'function') return;
-    try {
-      const res = await window.councilApi({ action: 'publicSystemConfig' });
-      if (res && res.ok && res.config) {
-        try { localStorage.setItem(CACHE_KEY, JSON.stringify(res.config)); } catch {}
-        applyPublicSystemConfig(res.config);
-      }
-    } catch {}
+    if (!force && lastConfigSyncAt && Date.now() - lastConfigSyncAt < 8000) return;
+    if (configSyncInFlight) return configSyncInFlight;
+    configSyncInFlight = (async () => {
+      try {
+        const stagingDirect = window.COUNCIL_ENVIRONMENT === 'staging'
+          ? JSON.parse(localStorage.getItem('council-staging-dev-config-v1') || 'null')
+          : null;
+        const cached = stagingDirect || JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+        if (cached) applyPublicSystemConfig(cached);
+      } catch {}
+      if (typeof window.councilApi !== 'function') return;
+      try {
+        const res = await window.councilApi({ action: 'publicSystemConfig' });
+        lastConfigSyncAt = Date.now();
+        if (res && res.ok && res.config) {
+          try { localStorage.setItem(CACHE_KEY, JSON.stringify(res.config)); } catch {}
+          applyPublicSystemConfig(res.config);
+        }
+      } catch {}
+    })().finally(() => { configSyncInFlight = null; });
+    return configSyncInFlight;
   }
 
   if (!isAdminPage) {
-    syncPublicSystemConfig();
+    syncPublicSystemConfig(true);
     window.addEventListener('storage', event => {
       if (!event.key || event.key === 'council-staging-dev-config-v1' || event.key === CACHE_KEY) {
-        syncPublicSystemConfig();
+        syncPublicSystemConfig(true);
       }
     });
-    window.addEventListener('focus', syncPublicSystemConfig);
+    window.addEventListener('focus', () => syncPublicSystemConfig(false));
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') syncPublicSystemConfig();
+      if (document.visibilityState === 'visible') syncPublicSystemConfig(false);
     });
     return;
   }
@@ -166,7 +174,10 @@
     const avatar = document.querySelector('.profile-avatar');
     if (avatar) avatar.textContent = isDev ? 'D' : 'A';
     const profileName = $id('profileName');
-    if (profileName) profileName.textContent = isDev ? (username || 'DEV') : 'Admin';
+    const displayName = sessionStorage.getItem('councilAdminDisplayName') || (isDev ? (username || 'DEV') : (username || 'Admin'));
+    if (profileName) profileName.textContent = isDev ? (username || 'DEV') : displayName;
+    const welcomeName = $id('welcomeName');
+    if (welcomeName) welcomeName.textContent = displayName;
     const secureLabel = document.querySelector('.admin-secure-label');
     if (secureLabel) {
       secureLabel.innerHTML = isDev
@@ -356,12 +367,16 @@
   $id('devLogSearchInput')?.addEventListener('input', renderAccessLogs);
   $id('devClearLogsBtn')?.addEventListener('click', async () => {
     if (!confirm('ล้างประวัติการเข้าใช้งานทั้งหมดใช่ไหม?')) return;
+    const btn = $id('devClearLogsBtn');
+    if (btn) btn.disabled = true;
     try {
-      await window.councilApi({ action: 'devClearAccessLogs', token: getAuth().token });
+      const res = await window.councilApi({ action: 'devClearAccessLogs', token: getAuth().token });
+      if (!res || !res.ok) throw new Error(res?.error || 'ล้างประวัติไม่สำเร็จ');
       devAccessLogsCache = [];
       renderAccessLogs();
       setMsg('devHealthMessage', 'ล้างประวัติการเข้าใช้งานแล้ว', 'success');
     } catch (err) { setMsg('devHealthMessage', err.message, 'error'); }
+    finally { if (btn) btn.disabled = false; }
   });
 
   function renderDevAdminUsers(users) {
@@ -394,8 +409,9 @@
       toggleBtn.className = 'admin-text-button';
       toggleBtn.textContent = user.active ? 'ระงับสิทธิ์' : 'เปิดใช้งาน';
       toggleBtn.addEventListener('click', async () => {
+        toggleBtn.disabled = true;
         try {
-          await window.councilApi({
+          const res = await window.councilApi({
             action: 'devSaveAdminUser',
             token: getAuth().token,
             id: user.id,
@@ -403,9 +419,10 @@
             displayName: user.displayName,
             active: !user.active
           });
+          if (!res || !res.ok) throw new Error(res?.error || 'อัปเดตสิทธิ์บัญชีไม่สำเร็จ');
           await loadDevSystem();
           setMsg('devUserMessage', `${user.active ? 'ระงับ' : 'เปิดใช้งาน'}บัญชี @${user.username} แล้ว`, 'success');
-        } catch (err) { setMsg('devUserMessage', err.message, 'error'); }
+        } catch (err) { setMsg('devUserMessage', err.message, 'error'); toggleBtn.disabled = false; }
       });
 
       const delBtn = document.createElement('button');
@@ -414,11 +431,13 @@
       delBtn.textContent = 'ลบ';
       delBtn.addEventListener('click', async () => {
         if (!confirm(`ลบบัญชี Admin "@${user.username}" ใช่ไหม?`)) return;
+        delBtn.disabled = true;
         try {
-          await window.councilApi({ action: 'devDeleteAdminUser', token: getAuth().token, id: user.id });
+          const res = await window.councilApi({ action: 'devDeleteAdminUser', token: getAuth().token, id: user.id });
+          if (!res || !res.ok) throw new Error(res?.error || 'ลบบัญชีไม่สำเร็จ');
           await loadDevSystem();
           setMsg('devUserMessage', `ลบบัญชี @${user.username} เรียบร้อยแล้ว`, 'success');
-        } catch (err) { setMsg('devUserMessage', err.message, 'error'); }
+        } catch (err) { setMsg('devUserMessage', err.message, 'error'); delBtn.disabled = false; }
       });
 
       actions.append(toggleBtn, delBtn);

@@ -6,8 +6,13 @@
     records: 'council-staging-records-v1',
     announcements: 'council-staging-announcements-v1',
     policies: 'council-staging-policies-v1',
-    marquee: 'council-staging-marquee-v1'
+    marquee: 'council-staging-marquee-v1',
+    polls: 'council-staging-polls-v1',
+    pollVotes: 'council-staging-poll-votes-v1',
+    devConfig: 'council-staging-dev-config-v1'
   };
+  const marqueePhotoCache = new Map();
+  const marqueePhotoInFlight = new Map();
   const DEFAULT_MARQUEE = [
     'พรรคภาศิวินัน เบอร์ 1 · ผู้ลงสมัครสภานักเรียนโรงเรียนโค้งไผ่วิทยา',
     'รับฟังด้วยใจ · ลงมือทำไปด้วยกัน',
@@ -193,14 +198,20 @@
     form.addEventListener('submit', async event => {
       event.preventDefault(); const button = $('saveEventButton'); button.disabled = true;
       $('eventMessage').textContent = 'กำลังบันทึก…';
-      const id = $('eventId').value || (crypto.randomUUID?.() || `event-${Date.now()}`);
-      const current = events.some(item => item.id === id);
-      const entry = {
-        id, title: $('eventTitle').value.trim(), type: $('eventType').value,
-        startAt: new Date($('eventStart').value).toISOString(), location: $('eventLocation').value.trim(),
-        detail: $('eventDetail').value.trim(), status: $('eventStatus').value
-      };
       try {
+        const startRaw = ($('eventStart').value || '').trim();
+        const startDate = new Date(startRaw);
+        if (!startRaw || Number.isNaN(startDate.getTime())) {
+          throw new Error(isEn ? 'Please select a valid date and time' : 'กรุณาเลือกวันและเวลาให้ถูกต้อง');
+        }
+        const id = $('eventId').value || (crypto.randomUUID?.() || `event-${Date.now()}`);
+        const current = events.some(item => item.id === id);
+        const entry = {
+          id, title: $('eventTitle').value.trim(), type: $('eventType').value,
+          startAt: startDate.toISOString(), location: $('eventLocation').value.trim(),
+          detail: $('eventDetail').value.trim(), status: $('eventStatus').value
+        };
+        if (!entry.title) throw new Error(isEn ? 'Please enter an event title' : 'กรุณากรอกชื่อกำหนดการ');
         let remoteSaved = false;
         if (isLiveApi() && getAdminToken()) {
           try {
@@ -234,14 +245,21 @@
     download.addEventListener('click', () => {
       try {
         recordAudit(isEn ? 'Backup' : 'ข้อมูล', isEn ? 'Exported' : 'สำรอง', isEn ? 'Downloaded JSON backup' : 'ดาวน์โหลดไฟล์สำรองข้อมูล');
+        const readObj = key => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
         const backup = {
-          format: 'council-staging-backup', version: 2, createdAt: new Date().toISOString(),
-          data: { members: read(KEYS.members), events: read(KEYS.events), records: read(KEYS.records), announcements: read(KEYS.announcements), policies: read(KEYS.policies), audit: read(KEYS.audit) }
+          format: 'council-staging-backup', version: 3, createdAt: new Date().toISOString(),
+          data: {
+            members: read(KEYS.members), events: read(KEYS.events), records: read(KEYS.records),
+            announcements: read(KEYS.announcements), policies: read(KEYS.policies),
+            polls: read(KEYS.polls), pollVotes: readObj(KEYS.pollVotes) || {},
+            marquee: read(KEYS.marquee), devConfig: readObj(KEYS.devConfig),
+            audit: read(KEYS.audit)
+          }
         };
         const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
         const url = URL.createObjectURL(blob); const anchor = document.createElement('a');
         anchor.href = url; anchor.download = `council-backup-${new Date().toISOString().slice(0, 10)}.json`;
-        anchor.click(); URL.revokeObjectURL(url); message.textContent = isEn ? 'Backup downloaded' : 'ดาวน์โหลดไฟล์สำรองแล้ว';
+        anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 2000); message.textContent = isEn ? 'Backup downloaded' : 'ดาวน์โหลดไฟล์สำรองแล้ว';
       } catch { message.textContent = isEn ? 'Could not create backup file' : 'สร้างไฟล์สำรองไม่สำเร็จ'; }
     });
     document.getElementById('restoreStagingBackup').addEventListener('change', async event => {
@@ -249,12 +267,16 @@
       const file = input.files?.[0]; if (!file) return;
       try {
         const backup = JSON.parse(await file.text());
-        if (backup?.format !== 'council-staging-backup' || ![1, 2].includes(backup?.version) || !Array.isArray(backup?.data?.members) || !Array.isArray(backup?.data?.events) || !Array.isArray(backup?.data?.announcements) || !Array.isArray(backup?.data?.policies) || !Array.isArray(backup?.data?.audit) || (backup.version === 2 && !Array.isArray(backup?.data?.records))) {
+        if (backup?.format !== 'council-staging-backup' || ![1, 2, 3].includes(backup?.version) || !Array.isArray(backup?.data?.members) || !Array.isArray(backup?.data?.events) || !Array.isArray(backup?.data?.announcements) || !Array.isArray(backup?.data?.policies) || !Array.isArray(backup?.data?.audit) || (backup.version >= 2 && !Array.isArray(backup?.data?.records))) {
           throw new Error(isEn ? 'Invalid backup JSON format' : 'ไฟล์สำรองไม่ตรงรูปแบบ');
         }
         if (!confirm(isEn ? 'Restore data from this file? Current cached data will be replaced.' : 'กู้คืนข้อมูลจากไฟล์นี้หรือไม่? ข้อมูลเดิมในเครื่องจะถูกแทนที่')) return;
         write(KEYS.members, backup.data.members); write(KEYS.events, backup.data.events);
         if (backup.version >= 2) write(KEYS.records, backup.data.records);
+        if (Array.isArray(backup.data.polls)) write(KEYS.polls, backup.data.polls);
+        if (backup.data.pollVotes && typeof backup.data.pollVotes === 'object') write(KEYS.pollVotes, backup.data.pollVotes);
+        if (Array.isArray(backup.data.marquee)) write(KEYS.marquee, backup.data.marquee);
+        if (backup.data.devConfig && typeof backup.data.devConfig === 'object') write(KEYS.devConfig, backup.data.devConfig);
         write(KEYS.announcements, backup.data.announcements); write(KEYS.policies, backup.data.policies); write(KEYS.audit, backup.data.audit);
         recordAudit(isEn ? 'Backup' : 'ข้อมูล', isEn ? 'Restored' : 'กู้คืน', `${isEn ? 'Restored from' : 'กู้คืนจากไฟล์'} ${file.name}`);
         renderPublicEvents(); renderAudit();
@@ -382,24 +404,36 @@
         if (hidden) card.tabIndex = -1;
         const avatar = document.createElement('div');
         avatar.className = 'roster-slide-avatar';
-        if (member.photo) {
+        const cachedPhoto = member.photo || (member.id ? marqueePhotoCache.get(member.id) : '') || '';
+        if (cachedPhoto) {
           const img = document.createElement('img');
-          img.src = member.photo;
+          img.src = cachedPhoto;
           img.alt = `รูปของ ${member.name}`;
           img.loading = 'lazy';
           avatar.append(img);
         } else {
           avatar.textContent = member.placeholder ? String(idx + 1).padStart(2, '0') : (member.name || 'ส').trim().slice(0, 1);
           if (member.hasPhoto && member.id && isLiveApi()) {
-            window.councilApi({ action: 'publicCommitteePhoto', id: member.id }).then(res => {
-              if (res?.ok && res.dataUrl) {
-                const img = document.createElement('img');
-                img.src = res.dataUrl;
-                img.alt = `รูปของ ${member.name}`;
-                img.loading = 'lazy';
-                avatar.replaceChildren(img);
-              }
-            }).catch(() => {});
+            let pending = marqueePhotoInFlight.get(member.id);
+            if (!pending) {
+              pending = window.councilApi({ action: 'publicCommitteePhoto', id: member.id })
+                .then(res => {
+                  const dataUrl = res?.ok && res.dataUrl ? res.dataUrl : '';
+                  if (dataUrl) marqueePhotoCache.set(member.id, dataUrl);
+                  return dataUrl;
+                })
+                .catch(() => '')
+                .finally(() => marqueePhotoInFlight.delete(member.id));
+              marqueePhotoInFlight.set(member.id, pending);
+            }
+            pending.then(dataUrl => {
+              if (!dataUrl || !avatar.isConnected) return;
+              const img = document.createElement('img');
+              img.src = dataUrl;
+              img.alt = `รูปของ ${member.name}`;
+              img.loading = 'lazy';
+              avatar.replaceChildren(img);
+            });
           }
         }
         const name = document.createElement('strong');
@@ -420,7 +454,11 @@
   renderPublicEvents();
   renderPublicTextMarquee();
   renderPublicCommitteeMarquee();
+  let lastFocusRefreshAt = 0;
   const refreshEventsOnFocus = () => {
+    const now = Date.now();
+    if (now - lastFocusRefreshAt < 12000) return;
+    lastFocusRefreshAt = now;
     renderPublicEvents();
     renderPublicTextMarquee();
     renderPublicCommitteeMarquee();

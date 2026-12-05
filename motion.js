@@ -1,5 +1,6 @@
 (() => {
   const progressBar = document.getElementById('scrollProgress');
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
   let frame = 0;
 
   // Scroll Progress
@@ -118,8 +119,8 @@
             'pointerdown',
             () => {
               heroVideo.play().then(() => {
-              startVideoMonitor();
-              });
+                startVideoMonitor();
+              }).catch(() => {});
             },
             { once: true }
           );
@@ -275,28 +276,42 @@
       if (!starRaf && !document.hidden) starRaf = window.requestAnimationFrame(renderStars);
     };
 
+    let resizeTimer = 0;
+    const handleStarResize = () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        buildStars();
+        if (reduceMotion) renderStars();
+      }, 180);
+    };
+
     buildStars();
-    startStars();
-    window.addEventListener('resize', buildStars, { passive: true });
-    window.addEventListener('pointermove', (e) => {
-      targetX = (e.clientX / window.innerWidth - 0.5) * 2;
-      targetY = (e.clientY / window.innerHeight - 0.5) * 2;
-    }, { passive: true });
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden && starRaf) {
-        window.cancelAnimationFrame(starRaf);
-        starRaf = 0;
-      } else {
-        startStars();
-      }
-    });
+    if (reduceMotion) {
+      // Draw a single serene static frame instead of a 60fps loop
+      renderStars();
+      if (starRaf) { window.cancelAnimationFrame(starRaf); starRaf = 0; }
+    } else {
+      startStars();
+      window.addEventListener('pointermove', (e) => {
+        targetX = (e.clientX / window.innerWidth - 0.5) * 2;
+        targetY = (e.clientY / window.innerHeight - 0.5) * 2;
+      }, { passive: true });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && starRaf) {
+          window.cancelAnimationFrame(starRaf);
+          starRaf = 0;
+        } else {
+          startStars();
+        }
+      });
+    }
+    window.addEventListener('resize', handleStarResize, { passive: true });
   }
 
   // =========================================================================
   // Committee Portrait Scroll Scale-Up Pop Animation (team.html)
   // Scales committee cards & photos smoothly from small to full size on scroll.
   // =========================================================================
-  const reduceMotion = false;
   const committeeGrids = document.querySelectorAll('.committee-grid');
 
   if (committeeGrids.length && !reduceMotion && 'IntersectionObserver' in window) {

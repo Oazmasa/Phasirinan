@@ -82,6 +82,12 @@
   function generateCode(length = 6) {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let out = '';
+    if (window.crypto?.getRandomValues) {
+      const bytes = new Uint32Array(length);
+      window.crypto.getRandomValues(bytes);
+      for (let i = 0; i < length; i += 1) out += chars[bytes[i] % chars.length];
+      return out;
+    }
     for (let i = 0; i < length; i += 1) {
       out += chars[Math.floor(Math.random() * chars.length)];
     }
@@ -257,9 +263,12 @@
         if (poll.antiSpamMode === 'code') {
           const codeBox = document.createElement('div');
           codeBox.className = 'poll-code-entry';
+          const codeInputId = `poll-code-input-${String(poll.id || '').replace(/[^A-Za-z0-9_-]/g, '')}`;
           const codeLabel = document.createElement('label');
+          codeLabel.htmlFor = codeInputId;
           codeLabel.textContent = 'รหัสโหวตใช้ครั้งเดียว (6 หลัก)';
           codeInput = document.createElement('input');
+          codeInput.id = codeInputId;
           codeInput.type = 'text';
           codeInput.maxLength = 12;
           codeInput.required = true;
@@ -574,10 +583,12 @@
       pauseBtn.className = `admin-text-button${poll.paused ? '' : ' danger'}`;
       pauseBtn.textContent = poll.paused ? 'เปิดรับโหวตต่อ' : 'หยุดฉุกเฉิน';
       pauseBtn.addEventListener('click', async () => {
+        pauseBtn.disabled = true;
         try {
-          await window.councilApi({ action: 'togglePollPause', token: getAdminToken(), id: poll.id, paused: !poll.paused });
+          const res = await window.councilApi({ action: 'togglePollPause', token: getAdminToken(), id: poll.id, paused: !poll.paused });
+          if (!res || !res.ok) throw new Error(res?.error || 'เปลี่ยนสถานะไม่สำเร็จ');
           await loadAdminPolls();
-        } catch (err) { setPollMsg(err.message, 'error'); }
+        } catch (err) { setPollMsg(err.message, 'error'); pauseBtn.disabled = false; }
       });
 
       const visBtn = document.createElement('button');
@@ -585,15 +596,17 @@
       visBtn.className = 'admin-text-button';
       visBtn.textContent = poll.status === 'เผยแพร่' ? 'ซ่อนจากหน้าแรก' : 'แสดงบนหน้าแรก';
       visBtn.addEventListener('click', async () => {
+        visBtn.disabled = true;
         try {
-          await window.councilApi({
+          const res = await window.councilApi({
             action: 'savePoll',
             token: getAdminToken(),
             ...poll,
             status: poll.status === 'เผยแพร่' ? 'ซ่อน' : 'เผยแพร่'
           });
+          if (!res || !res.ok) throw new Error(res?.error || 'อัปเดตการแสดงผลไม่สำเร็จ');
           await loadAdminPolls();
-        } catch (err) { setPollMsg(err.message, 'error'); }
+        } catch (err) { setPollMsg(err.message, 'error'); visBtn.disabled = false; }
       });
 
       const editBtn = document.createElement('button');
@@ -608,12 +621,14 @@
       resetBtn.textContent = 'ล้างคะแนน';
       resetBtn.addEventListener('click', async () => {
         if (!confirm(`ล้างคะแนนโหวตทั้งหมดของ "${poll.title}" ใช่ไหม?`)) return;
+        resetBtn.disabled = true;
         try {
-          await window.councilApi({ action: 'resetPollVotes', token: getAdminToken(), id: poll.id });
+          const res = await window.councilApi({ action: 'resetPollVotes', token: getAdminToken(), id: poll.id });
+          if (!res || !res.ok) throw new Error(res?.error || 'ล้างคะแนนไม่สำเร็จ');
           clearLocalVoted(poll.id);
           await loadAdminPolls();
           setPollMsg('ล้างคะแนนโหวตเรียบร้อยแล้ว', 'success');
-        } catch (err) { setPollMsg(err.message, 'error'); }
+        } catch (err) { setPollMsg(err.message, 'error'); resetBtn.disabled = false; }
       });
 
       const deleteBtn = document.createElement('button');
@@ -622,12 +637,14 @@
       deleteBtn.textContent = 'ลบ';
       deleteBtn.addEventListener('click', async () => {
         if (!confirm(`ลบหัวข้อโหวต "${poll.title}" ใช่ไหม?`)) return;
+        deleteBtn.disabled = true;
         try {
-          await window.councilApi({ action: 'deletePoll', token: getAdminToken(), id: poll.id });
+          const res = await window.councilApi({ action: 'deletePoll', token: getAdminToken(), id: poll.id });
+          if (!res || !res.ok) throw new Error(res?.error || 'ลบหัวข้อโหวตไม่สำเร็จ');
           clearLocalVoted(poll.id);
           if ($id('pollId').value === poll.id) resetPollForm();
           await loadAdminPolls();
-        } catch (err) { setPollMsg(err.message, 'error'); }
+        } catch (err) { setPollMsg(err.message, 'error'); deleteBtn.disabled = false; }
       });
 
       actions.append(pauseBtn, visBtn, editBtn, resetBtn, deleteBtn);
@@ -644,7 +661,10 @@
       const result = await window.councilApi({ action: 'listPolls', token });
       if (result && result.ok) renderAdminPolls(result.polls || []);
     } catch (error) {
-      adminPollList.innerHTML = `<div class="admin-empty">${error.message || 'โหลดรายการโหวตไม่สำเร็จ'}</div>`;
+      const empty = document.createElement('div');
+      empty.className = 'admin-empty';
+      empty.textContent = error?.message || 'โหลดรายการโหวตไม่สำเร็จ';
+      adminPollList.replaceChildren(empty);
     }
   }
 
@@ -742,7 +762,9 @@
   // Load polls whenever admin logs in, clicks Polls tab, or clicks refresh
   document.querySelector('[data-view="polls"]')?.addEventListener('click', loadAdminPolls);
   $id('refreshButton')?.addEventListener('click', loadAdminPolls);
-  $id('loginForm')?.addEventListener('submit', () => setTimeout(loadAdminPolls, 600));
+  window.addEventListener('council-admin-auth', () => {
+    if (getAdminToken()) loadAdminPolls();
+  });
   resetPollForm();
   if (getAdminToken()) loadAdminPolls();
 })();

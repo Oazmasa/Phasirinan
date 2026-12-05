@@ -5357,6 +5357,47 @@ html.site-in-maintenance body {
 .dev-log-top strong { font-size: 0.82rem; color: #f7f4fa; }
 .dev-log-top time { font-size: 0.7rem; color: #9c94a8; }
 
+/* Diagnostics & Self-Check Checklist */
+.diag-check-list {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+
+.diag-check-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.diag-check-row.is-pass { border-color: rgba(52, 211, 153, 0.28); background: rgba(16, 185, 129, 0.07); }
+.diag-check-row.is-warn { border-color: rgba(251, 191, 36, 0.34); background: rgba(245, 158, 11, 0.08); }
+.diag-check-row.is-fail { border-color: rgba(248, 113, 113, 0.42); background: rgba(239, 68, 68, 0.1); }
+
+.diag-check-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.diag-check-row.is-pass .diag-check-badge { background: rgba(16, 185, 129, 0.24); color: #6ee7b7; }
+.diag-check-row.is-warn .diag-check-badge { background: rgba(245, 158, 11, 0.24); color: #fcd34d; }
+.diag-check-row.is-fail .diag-check-badge { background: rgba(239, 68, 68, 0.28); color: #fca5a5; }
+
+.diag-check-row strong { display: block; font-size: 0.8rem; color: #f7f4fa; margin-bottom: 2px; }
+.diag-check-row p { margin: 0; font-size: 0.74rem; color: #b7aec5; line-height: 1.45; }
+
 @media (max-width: 900px) {
   .rbac-tier-grid { grid-template-columns: 1fr; }
   .dev-health-grid { grid-template-columns: 1fr; }
